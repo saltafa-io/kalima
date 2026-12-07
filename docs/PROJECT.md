@@ -83,7 +83,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_swCPtbYML6b3o1wfCVnUaKht1MpX` from `main` @ `cfeb5f0`, `READY`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_CXYzSxJzwUdmZhALFxjS77QUdKTT` from `main` @ `3cca8c1`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (switch to `real` and add secret `OPENAI_API_KEY` when enabling live OpenAI GPT-4/Whisper/TTS).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
@@ -98,7 +98,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - 2026-12-08 v0.9.23 — UX & Scoring: Persist Join Beta waitlist signups, remove landing splash delay, and normalize Arabic pronunciation scoring
   - Files changed: `supabase/migrations/20261208013000_create_beta_waitlist.sql` (new), `Consolidated SQL Scripts.txt`, `app/api/waitlist/route.ts` (new), `components/landing-page.tsx`, `lib/analysis/pronunciation.ts`, `lib/analysis/pronunciation.test.ts`, `lib/ai/agent.ts`, `app/api/demo/route.ts`, `e2e/support/mockSupabaseServer.mjs`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Replace placeholder Join Beta modal with validated `/api/waitlist` persistence into write-only `public.beta_waitlist`, remove the 1-second landing splash screen so `/` renders immediately, and add Arabic diacritic/punctuation normalization + graded orthographic variant scoring + word-level correction hints in pronunciation evaluation.
-  - Notes: Tested `beta_waitlist` RLS/grants with Supabase advisors (`0` SQL/RLS lints) and updated unit + Playwright E2E suites.
+  - Notes: Tested `beta_waitlist` RLS/grants with Supabase advisors (`0` SQL/RLS lints) and updated unit + Playwright E2E suites. Pushed to `main` (`3cca8c1`) with Vercel production deployment `dpl_CXYzSxJzwUdmZhALFxjS77QUdKTT` (`READY`).
 
 - 2026-12-08 v0.9.22 — Security & Testing: Harden Supabase grants/extensions and add Playwright E2E suite
   - Files changed: `supabase/migrations/20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql` (new), `Consolidated SQL Scripts.txt`, `app/auth/callback/route.ts`, `components/auth/UserMenu.tsx`, `package.json`, `package-lock.json`, `next.config.ts`, `.gitignore`, `playwright.config.ts` (new), `e2e/support/mockSupabaseServer.mjs` (new), `e2e/support/startE2eStack.mjs` (new), `e2e/support/testHelpers.ts` (new), `e2e/landing-and-auth.spec.ts` (new), `e2e/demo.spec.ts` (new), `e2e/onboarding-and-settings.spec.ts` (new), `e2e/curricula-and-learn.spec.ts` (new), `e2e/navigation-and-signout.spec.ts` (new), `.github/workflows/ci.yml`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
