@@ -6,6 +6,7 @@ This document provides a detailed breakdown of the key files and directories in 
 
 ```txt
 kalima/
+├── .github/workflows/ci.yml        # GitHub Actions CI (tsc, lint, Jest, Next build, Playwright E2E).
 ├── middleware.ts                   # Root Next.js middleware for Supabase session refresh.
 ├── next.config.ts                  # Single Next.js configuration (strict TS build + NEXT_DIST_DIR override).
 ├── jest.config.js                  # Jest unit test configuration (ts-jest + @/ alias).
@@ -29,7 +30,7 @@ kalima/
 │   └── navigation-and-signout.spec.ts # Sticky top navigation bar and sign-out session clearing.
 ├── app/
 │   ├── auth/
-│   │   ├── callback/route.ts       # Server-side route for OAuth PKCE code exchange.
+│   │   ├── callback/route.ts       # OAuth PKCE code exchange preserving request host origin.
 │   │   ├── AuthClient.tsx          # Google OAuth UI and error banner client component.
 │   │   └── page.tsx                # Server component forwarding OAuth ?error= to AuthClient.
 │   ├── curricula/
@@ -59,7 +60,7 @@ kalima/
 │   ├── layout.tsx                  # Root layout including UserMenu.
 │   └── page.tsx                    # Root landing page.
 ├── components/
-│   ├── auth/UserMenu.tsx           # Route-aware top navigation bar & account menu.
+│   ├── auth/UserMenu.tsx           # Route-aware top navbar, account menu, and resilient sign-out.
 │   ├── audio/
 │   │   ├── ArabicSpeakButton.tsx   # Arabic browser SpeechSynthesis + /api/tts playback button.
 │   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture component.

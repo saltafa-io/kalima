@@ -28,7 +28,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 2. **Configure environment variables**:
 
-   Copy [.env.example](file:///D:/dev/kalima/.env.example) to `.env.local` and fill in your credentials:
+   Copy [.env.example](.env.example) to `.env.local` and fill in your credentials:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
@@ -43,7 +43,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 3. **Database schema & migrations**:
 
-   Database migrations live under `supabase/migrations/` (and full schema/RPC reference is in [Consolidated SQL Scripts.txt](file:///D:/dev/kalima/Consolidated%20SQL%20Scripts.txt)):
+   Database migrations live under `supabase/migrations/` (and full schema/RPC reference is in [Consolidated SQL Scripts.txt](Consolidated%20SQL%20Scripts.txt)):
 
    ```bash
    npx supabase login
@@ -51,7 +51,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
    npx supabase db push --remote
    ```
 
-   Ensure your Supabase Auth **Redirect URLs** include `http://localhost:3000/auth/callback` (and your production `/auth/callback` URL).
+   Ensure your Supabase Auth **Redirect URLs** include `http://localhost:3000/auth/callback` (and your production `/auth/callback` URL). Avoid running `npx supabase config push` without first reconciling [supabase/config.jsonc](supabase/config.jsonc) against your remote Auth/OAuth settings.
 
 4. **Run the development server**:
 
@@ -76,6 +76,6 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 ## Documentation
 
-- [docs/PROJECT.md](file:///D:/dev/kalima/docs/PROJECT.md) — Architecture, flows, data model, deployment notes, and versioned changelog
-- [docs/Structure.md](file:///D:/dev/kalima/docs/Structure.md) — Repository directory and file reference
-- [Consolidated SQL Scripts.txt](file:///D:/dev/kalima/Consolidated%20SQL%20Scripts.txt) — Consolidated Postgres schema, RLS policies, and RPC definitions
+- [docs/PROJECT.md](docs/PROJECT.md) — Architecture, flows, data model, deployment notes, and versioned changelog
+- [docs/Structure.md](docs/Structure.md) — Repository directory and file reference
+- [Consolidated SQL Scripts.txt](Consolidated%20SQL%20Scripts.txt) — Consolidated Postgres schema, RLS policies, grants, and RPC definitions

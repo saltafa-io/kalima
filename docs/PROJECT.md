@@ -25,13 +25,13 @@ For a detailed breakdown of the project's file and repository layout, see `docs/
 Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.txt`:
 
 - `profiles`: `id` (uuid PK -> `auth.users`), `name`, `email`, `level` (`beginner | intermediate | advanced`, nullable until onboarding completes), `dialect` (`msa | egyptian | levantine | gulf`), `goals` (`text[]`), `created_at`
-- `auth_errors`: `id`, `error_message`, `error_details`, `created_at` (written by `handle_new_user()` trigger on failures)
+- `auth_errors`: `id`, `error_message`, `error_details`, `created_at` (written internally by `SECURITY DEFINER` `handle_new_user()` trigger; explicit deny-all RLS policy blocks direct API access)
 - `curricula`: `id`, `name`, `description`, `target_level`, `created_at`
 - `lessons`: `id`, `curriculum_id`, `order`, `title`, `objective`, `created_at`
 - `lesson_items`: `id`, `lesson_id`, `order`, `content_arabic`, `content_english`, `content_transliteration`, `created_at`
 - `user_enrollments`: `id`, `user_id`, `curriculum_id`, `status` (`in-progress | completed`), `enrolled_at`, `completed_at`
 - `user_lesson_progress`: `id`, `enrollment_id`, `lesson_id`, `status` (`not-started | in-progress | completed`), `best_score`, `attempts`, `last_attempted_at`, `completed_at`
-- **Trigger & RPCs**: `handle_new_user()`, `get_user_dashboard_data()`, `get_user_activity_stats(p_user_id)`, `get_next_lesson_for_enrollment(enrollment_id_param)`
+- **Trigger, Grants & RPCs**: `handle_new_user()`, `get_user_dashboard_data()`, `get_user_activity_stats(p_user_id)`, `get_next_lesson_for_enrollment(enrollment_id_param)`. Unused `pg_graphql` is dropped, `anon`/`PUBLIC` have zero table/RPC grants, `authenticated` grants match RLS, and `postgres` default privileges opt out of silent public exposure.
 
 ## Authentication & OAuth Redirects
 
@@ -40,7 +40,8 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - Supabase Auth **Redirect URLs** must whitelist:
   - `http://localhost:3000/auth/callback` (local development)
   - `https://kalima-five.vercel.app/auth/callback` (production)
-- `app/auth/callback/route.ts` forwards OAuth cancellations and exchange errors cleanly to `/auth?error=...`, rendered server-side by `app/auth/page.tsx`.
+- `app/auth/callback/route.ts` derives its redirect origin from the incoming `host` header (keeping session cookies on the active host across `localhost`, `127.0.0.1`, and production) and forwards OAuth cancellations and exchange errors cleanly to `/auth?error=...`, rendered server-side by `app/auth/page.tsx`.
+- `components/auth/UserMenu.tsx` falls back to `supabase.auth.signOut({ scope: 'local' })` if remote sign-out fails so users are always logged out cleanly in the browser.
 
 ## Key Client/Server Flows
 
@@ -81,7 +82,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_swCPtbYML6b3o1wfCVnUaKht1MpX` from `main` @ `cfeb5f0`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (switch to `real` and add secret `OPENAI_API_KEY` when enabling live OpenAI GPT-4/Whisper/TTS).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
@@ -97,7 +98,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - 2026-12-08 v0.9.22 — Security & Testing: Harden Supabase grants/extensions and add Playwright E2E suite
   - Files changed: `supabase/migrations/20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql` (new), `Consolidated SQL Scripts.txt`, `app/auth/callback/route.ts`, `components/auth/UserMenu.tsx`, `package.json`, `package-lock.json`, `next.config.ts`, `.gitignore`, `playwright.config.ts` (new), `e2e/support/mockSupabaseServer.mjs` (new), `e2e/support/startE2eStack.mjs` (new), `e2e/support/testHelpers.ts` (new), `e2e/landing-and-auth.spec.ts` (new), `e2e/demo.spec.ts` (new), `e2e/onboarding-and-settings.spec.ts` (new), `e2e/curricula-and-learn.spec.ts` (new), `e2e/navigation-and-signout.spec.ts` (new), `.github/workflows/ci.yml`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Eliminate remaining SQL-level Supabase security advisories (`rls_enabled_no_policy` on `auth_errors`, `pg_graphql_anon_table_exposed`, `pg_graphql_authenticated_table_exposed`) via explicit deny policy, unused `pg_graphql` removal, and least-privilege table/sequence/RPC/default grants; preserve host-matching origin in `/auth/callback` redirects and add local sign-out fallback in `UserMenu.tsx`; add deterministic Playwright browser E2E coverage across landing/auth guards, `/demo`, onboarding, `/settings`, `/curricula`, `/learn`, `/dashboard`, and sign-out.
-  - Notes: Playwright uses `/auth/callback` against a local stateful mock Supabase server and isolated `.next-e2e` build so tests run deterministically offline and in CI without production credentials.
+  - Notes: Playwright uses `/auth/callback` against a local stateful mock Supabase server and isolated `.next-e2e` build so tests run deterministically offline and in CI without production credentials. Pushed to `main` (`cfeb5f0`), triggering GitHub Actions CI + Playwright E2E and Vercel production deployment `dpl_swCPtbYML6b3o1wfCVnUaKht1MpX` (`READY`).
 
 - 2026-12-08 v0.9.21 — Security & Deploy: Upgrade Next.js/React for CVE-2025-66478 and deploy to Vercel (`sin1`)
   - Files changed: `package.json`, `package-lock.json` (`e10ace6`)
