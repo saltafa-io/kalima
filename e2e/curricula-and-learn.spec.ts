@@ -1,0 +1,102 @@
+import { test, expect } from '@playwright/test';
+import {
+  getSpokenTexts,
+  recordFakeAudioSample,
+  resetMockBackend,
+  signInAs,
+  stubSpeechSynthesis,
+} from './support/testHelpers';
+
+test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', () => {
+  test.beforeEach(async ({ page }) => {
+    await resetMockBackend();
+    await stubSpeechSynthesis(page);
+  });
+
+  test('enrolls, guards completion until practiced, records audio + text turns, and completes curriculum', async ({
+    page,
+  }) => {
+    await signInAs(page, 'e2e-onboarded-user', '/curricula');
+    await expect(page).toHaveURL(/\/curricula$/);
+
+    // Search & filter curricula
+    await page.getByRole('button', { name: 'Beginner' }).click();
+    await page.getByPlaceholder('Search by name or description...').fill('Everyday Arabic');
+    await expect(page.getByText('Everyday Arabic Basics')).toBeVisible();
+    await expect(page.getByText('Levantine Cafe Conversation')).toHaveCount(0);
+
+    // Open syllabus page and enroll
+    await page.getByRole('link', { name: 'Syllabus' }).click();
+    await expect(page).toHaveURL(/\/curricula\/00000000-0000-4000-9000-000000000001$/);
+    await expect(page.getByRole('heading', { name: 'Everyday Arabic Basics' })).toBeVisible();
+    await expect(page.getByText('Lessons (2)')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Enroll & Start Learning' }).click();
+    await expect(page).toHaveURL(/\/learn\?lessonId=.*&enrollmentId=/);
+
+    // Verify lesson header, phrase toggles, and TTS button
+    await expect(page.getByRole('heading', { name: 'Greetings & Introductions' })).toBeVisible();
+    await expect(page.getByText('Phrase 1 of 2')).toBeVisible();
+    await expect(page.getByText('Hello')).toBeVisible();
+    await expect(page.getByText('Marhaban')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Hide English' }).click();
+    await expect(page.getByText('Hello')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show English' }).click();
+    await expect(page.getByText('Hello')).toBeVisible();
+
+    await page.getByRole('button', { name: /Listen/i }).first().click();
+    const spoken = await getSpokenTexts(page);
+    expect(spoken.some((entry) => entry.text.includes('مرحبا'))).toBe(true);
+
+    // Advance to final phrase and verify completion stays disabled prior to practice
+    await page.getByRole('button', { name: 'Next Phrase' }).click();
+    await expect(page.getByText('Phrase 2 of 2')).toBeVisible();
+
+    const completeBtn = page.getByRole('button', { name: 'Complete Lesson' });
+    await expect(completeBtn).toBeDisabled();
+    await expect(
+      page.getByText('Practice at least 1 spoken or typed turn to unlock completion.')
+    ).toBeVisible();
+
+    // Practice with fake mic audio recording and verify feedback unlocks completion
+    await recordFakeAudioSample(page);
+    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('كيف الحال');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+    await expect(page.getByText('Voice recording analyzed')).toBeVisible();
+    await expect(page.getByText('Pronunciation Feedback')).toBeVisible();
+    await expect(completeBtn).toBeEnabled();
+
+    await completeBtn.click();
+
+    await expect(page.getByRole('heading', { name: 'Lesson Completed!' })).toBeVisible();
+    await expect(page.getByText('Best Score')).toBeVisible();
+    await expect(page.getByText('Total Turns')).toBeVisible();
+
+    // Advance directly to lesson 2 and finish the curriculum
+    await page.getByRole('link', { name: /Continue to Next Lesson: Polite Requests/ }).click();
+    await expect(page.getByRole('heading', { name: 'Polite Requests' })).toBeVisible();
+
+    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('شكرا');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Complete Lesson' }).click();
+    await expect(
+      page.getByRole('heading', { name: /Curriculum Completed!/ })
+    ).toBeVisible();
+
+    // Confirm syllabus & dashboard reflect 100% completion and streak
+    await page.getByRole('link', { name: 'Back to Everyday Arabic Basics' }).click();
+    await expect(page.getByText('2 / 2 Lessons (100%)')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Review' })).toHaveCount(2);
+
+    await page.getByRole('link', { name: 'Back to Dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByText('1 Day')).toBeVisible();
+    await expect(page.getByText('Polite Requests')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Review Lessons' })).toBeVisible();
+  });
+});

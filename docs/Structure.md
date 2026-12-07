@@ -7,14 +7,26 @@ This document provides a detailed breakdown of the key files and directories in 
 ```txt
 kalima/
 ├── middleware.ts                   # Root Next.js middleware for Supabase session refresh.
-├── next.config.ts                  # Single Next.js configuration (strict TypeScript build).
+├── next.config.ts                  # Single Next.js configuration (strict TS build + NEXT_DIST_DIR override).
 ├── jest.config.js                  # Jest unit test configuration (ts-jest + @/ alias).
+├── playwright.config.ts            # Playwright E2E configuration (Chromium fake mic + local mock stack).
 ├── .env.example                    # Template documenting required environment variables.
-├── Consolidated SQL Scripts.txt    # Supabase table schemas, RLS policies, and dashboard RPCs.
+├── Consolidated SQL Scripts.txt    # Supabase table schemas, RLS policies, grants, and dashboard RPCs.
 ├── supabase/
 │   ├── config.jsonc                # Linked Supabase CLI project configuration.
 │   └── migrations/
-│       └── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
+│       ├── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
+│       └── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
+├── e2e/
+│   ├── support/
+│   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
+│   │   ├── startE2eStack.mjs       # Builds .next-e2e and launches Next.js + mock Supabase cleanly.
+│   │   └── testHelpers.ts          # Mock reset, /auth/callback login, TTS stub, and audio helpers.
+│   ├── landing-and-auth.spec.ts    # Landing page sections, Join Beta modal, auth guards & OAuth errors.
+│   ├── demo.spec.ts                # Public /demo scenarios, multi-turn chat, TTS, and fake mic capture.
+│   ├── onboarding-and-settings.spec.ts # First-time onboarding, skip flow, dialect/goals persistence.
+│   ├── curricula-and-learn.spec.ts # Curriculum filter/enroll, turn guard, lesson & curriculum completion.
+│   └── navigation-and-signout.spec.ts # Sticky top navigation bar and sign-out session clearing.
 ├── app/
 │   ├── auth/
 │   │   ├── callback/route.ts       # Server-side route for OAuth PKCE code exchange.

@@ -72,7 +72,10 @@ export default function UserMenu() {
   }, []);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      await supabase.auth.signOut({ scope: 'local' });
+    }
     setIsOpen(false);
     router.push('/auth');
   };

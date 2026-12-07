@@ -1,6 +1,6 @@
 ## Kalima — Project Documentation
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 This document describes Kalima's architecture, live database model, client/server flows, environment/deployment configuration, testing gates, and versioned changelog.
 
@@ -75,22 +75,34 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - Typecheck: `npx tsc --noEmit`
 - Lint: `npm run lint`
 - Unit tests: `npm test` (`lib/**/*.test.ts` covering pronunciation scoring, curriculum queries, profile/dialect service, progress persistence, AI agent, and demo responder)
-- Production build: `npm run build` (strict TypeScript build checks enabled in `next.config.ts`)
-- CI workflow: `.github/workflows/ci.yml` runs typecheck, lint, Jest tests, and production build on pushes/PRs to `main`.
+- End-to-End tests: `npm run test:e2e` (Playwright Chromium suite in `e2e/` against an isolated `.next-e2e` production build and local stateful mock Supabase server in `e2e/support/mockSupabaseServer.mjs`, using `NEXT_PUBLIC_AI_MODE=mock` and fake microphone streams)
+- Production build: `npm run build` (strict TypeScript build checks enabled in `next.config.ts`; supports `NEXT_DIST_DIR` override)
+- CI workflow: `.github/workflows/ci.yml` runs typecheck, lint, Jest unit tests, production build, and Playwright E2E tests on pushes/PRs to `main`.
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app`
-- Required Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE`, `OPENAI_API_KEY` (secret).
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`)
+- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (switch to `real` and add secret `OPENAI_API_KEY` when enabling live OpenAI GPT-4/Whisper/TTS).
+- Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
 ## Remaining Roadmap
 
-1. **Live E2E & Integration Coverage**: Add Playwright/API integration tests for authenticated Google OAuth, `/learn`, and `/settings` flows.
-2. **Phoneme-Level Pronunciation Analysis**: Replace Levenshtein text similarity with phoneme-level scoring and word-level Whisper timestamp highlighting.
+1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**, and run **Upgrade project** in **Project Settings → Infrastructure** for the latest Postgres 17 minor security patch. *(Leaked password protection requires Supabase Pro Plan or above.)*
+2. **Phoneme-Level Pronunciation Analysis**: Replace Levenshtein text similarity in `lib/analysis/pronunciation.ts` with Arabic diacritic normalization, phoneme-level scoring, and word-level Whisper timestamp highlighting.
 3. **Adaptive Curriculum & Review Scheduling**: Dynamic difficulty adjustment and spaced-repetition review prompts based on historical `best_score`.
 4. **Landing Page Beta Signup Persistence**: Connect the **Join Beta** modal in `components/landing-page.tsx` to a waitlist table or email service.
 
 ## Changelog (versioned entries)
+
+- 2026-12-08 v0.9.22 — Security & Testing: Harden Supabase grants/extensions and add Playwright E2E suite
+  - Files changed: `supabase/migrations/20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql` (new), `Consolidated SQL Scripts.txt`, `app/auth/callback/route.ts`, `components/auth/UserMenu.tsx`, `package.json`, `package-lock.json`, `next.config.ts`, `.gitignore`, `playwright.config.ts` (new), `e2e/support/mockSupabaseServer.mjs` (new), `e2e/support/startE2eStack.mjs` (new), `e2e/support/testHelpers.ts` (new), `e2e/landing-and-auth.spec.ts` (new), `e2e/demo.spec.ts` (new), `e2e/onboarding-and-settings.spec.ts` (new), `e2e/curricula-and-learn.spec.ts` (new), `e2e/navigation-and-signout.spec.ts` (new), `.github/workflows/ci.yml`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Eliminate remaining SQL-level Supabase security advisories (`rls_enabled_no_policy` on `auth_errors`, `pg_graphql_anon_table_exposed`, `pg_graphql_authenticated_table_exposed`) via explicit deny policy, unused `pg_graphql` removal, and least-privilege table/sequence/RPC/default grants; preserve host-matching origin in `/auth/callback` redirects and add local sign-out fallback in `UserMenu.tsx`; add deterministic Playwright browser E2E coverage across landing/auth guards, `/demo`, onboarding, `/settings`, `/curricula`, `/learn`, `/dashboard`, and sign-out.
+  - Notes: Playwright uses `/auth/callback` against a local stateful mock Supabase server and isolated `.next-e2e` build so tests run deterministically offline and in CI without production credentials.
+
+- 2026-12-08 v0.9.21 — Security & Deploy: Upgrade Next.js/React for CVE-2025-66478 and deploy to Vercel (`sin1`)
+  - Files changed: `package.json`, `package-lock.json` (`e10ace6`)
+  - Reason: Patch `CVE-2025-66478` (`next@15.5.29`, `react@19.1.10`, `react-dom@19.1.10`, `eslint-config-next@15.5.29`), migrate Vercel Serverless Function region from deprecated `dxb1` to `sin1` (matching Supabase `ap-southeast-1`), and configure `NEXT_PUBLIC_AI_MODE=mock` on Vercel.
+  - Notes: Verified live deployment `dpl_8U3RvFmPo3RBATrLFVU2geGrVNVt` (`https://kalima-five.vercel.app`) reached `READY`.
 
 - 2026-12-07 v0.9.20 — Docs & UX: Clean up docs, harden `VoiceRecorder`, upgrade `/demo`, and add Free during Beta pricing section
   - Files changed: `README.md`, `docs/PROJECT.md`, `docs/Structure.md`, `components/audio/VoiceRecorder.tsx`, `components/audio/ArabicSpeakButton.tsx`, `components/landing-page.tsx`, `app/learn/LearnClient.tsx`, `lib/ai/demoResponder.ts` (new), `lib/ai/demoResponder.test.ts` (new), `app/api/demo/route.ts`, `app/demo/page.tsx`

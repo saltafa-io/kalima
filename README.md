@@ -16,7 +16,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 - **Styling**: Tailwind CSS v4
 - **Auth & Database**: Supabase (Google OAuth, Postgres, RLS, RPCs, CLI migrations)
 - **AI & Speech**: OpenAI (`gpt-4-1106-preview`, `whisper-1`, `tts-1`), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
-- **Testing & CI**: Jest (`ts-jest`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
+- **Testing & CI**: Jest (`ts-jest`), Playwright (`@playwright/test`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
 
 ## Quick Start
 
@@ -70,6 +70,8 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 | `npm run start` | Serve production build (`next start`) |
 | `npm run lint` | Run ESLint (`next lint`) |
 | `npm test` | Run Jest unit tests (`lib/**/*.test.ts`) |
+| `npm run test:e2e` | Run Playwright E2E suite against isolated `.next-e2e` + local mock Supabase (`npx playwright install chromium` required once) |
+| `npm run test:e2e:ui` | Launch Playwright interactive test runner UI |
 | `npx tsc --noEmit` | Run TypeScript type check |
 
 ## Documentation
