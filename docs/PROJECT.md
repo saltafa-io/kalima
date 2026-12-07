@@ -1,391 +1,121 @@
-## Kalima — Project README
+## Kalima — Project Documentation
 
-Last updated: 2025-10-08
+Last updated: 2026-12-07
 
-This document is the single source-of-truth for the Kalima project. It describes the architecture, important files, environment variables, deployment notes, current known issues, recommended next steps, and includes a changelog template (date/versioned) that we will update as work progresses.
+This document describes Kalima's architecture, live database model, client/server flows, environment/deployment configuration, testing gates, and versioned changelog.
 
 ## Purpose
 
-Kalima is an AI-powered platform for learning and practicing spoken Arabic. The goal is to provide personalized learning through AI voice agents that simulate real conversation partners and tutors — not just pronunciation feedback. Kalima helps learners gain confidence speaking, understand everyday spoken Arabic (Modern Standard and dialects), and practice naturally until they feel comfortable conversing with others.
+Kalima is an AI-powered platform for learning and practicing spoken Arabic. Learners sign in via Google OAuth (Supabase PKCE), personalize their profile and preferred dialect (`msa`, `egyptian`, `levantine`, `gulf`), browse structured curricula, and practice spoken dialogues with an AI tutor that provides translations, teaching notes, Arabic TTS playback, and pronunciation feedback.
 
-Users sign in with OAuth (Supabase + Google), enroll by providing a profile (name, email, level, learning goals) and then interact with voice-first lessons and AI agents. The project will combine speech-to-text (e.g., Whisper or similar), generative AI for personalized content and feedback, and curriculum logic that adapts to each learner's progress.
+## Tech Stack
 
-## Tech stack
-
-- Frontend: Next.js (App Router), React 19, TypeScript
-- Styling: Tailwind CSS
-- Auth & DB: Supabase (Auth + Postgres)
-- Hosting: Vercel
-- Key libs: @supabase/supabase-js, @supabase/auth-ui-react, lucide-react
+- **Frontend**: Next.js 15 (App Router), React 19, TypeScript
+- **Styling**: Tailwind CSS v4
+- **Auth & DB**: Supabase (`@supabase/ssr`, Postgres, RLS, RPCs, CLI migrations)
+- **AI & Speech**: OpenAI (`gpt-4-1106-preview`, `whisper-1`, `tts-1`), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **Hosting**: Vercel
 
 ## Project File Structure
 
-For a detailed breakdown of the project's file and repository layout, please see `docs/Structure.md`.
+For a detailed breakdown of the project's file and repository layout, see `docs/Structure.md`.
 
-## Data model (inferred)
+## Data Model (Supabase Postgres)
 
-- Table: `profiles`
-  - `id` (uuid) — user's Supabase id
-  - `name` (string)
-  - `email` (string)
-  - `level` (string: beginner|intermediate|advanced)
-  - `goals` (array or json)
-- `curricula` — Stores course-level information.
-- `lessons` — Stores individual lessons for each curriculum.
-- `lesson_items` — Stores the specific content (e.g., phrases) for each lesson.
-- `user_enrollments` — Links users to the curricula they are enrolled in.
-- `user_lesson_progress` — Tracks a user's completion status and score for each lesson.
+Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.txt`:
 
-The `user_lesson_progress` table includes a `completed_at` timestamp to record when a user finishes a lesson, which is crucial for tracking activity and progress.
+- `profiles`: `id` (uuid PK -> `auth.users`), `name`, `email`, `level` (`beginner | intermediate | advanced`, nullable until onboarding completes), `dialect` (`msa | egyptian | levantine | gulf`), `goals` (`text[]`), `created_at`
+- `auth_errors`: `id`, `error_message`, `error_details`, `created_at` (written by `handle_new_user()` trigger on failures)
+- `curricula`: `id`, `name`, `description`, `target_level`, `created_at`
+- `lessons`: `id`, `curriculum_id`, `order`, `title`, `objective`, `created_at`
+- `lesson_items`: `id`, `lesson_id`, `order`, `content_arabic`, `content_english`, `content_transliteration`, `created_at`
+- `user_enrollments`: `id`, `user_id`, `curriculum_id`, `status` (`in-progress | completed`), `enrolled_at`, `completed_at`
+- `user_lesson_progress`: `id`, `enrollment_id`, `lesson_id`, `status` (`not-started | in-progress | completed`), `best_score`, `attempts`, `last_attempted_at`, `completed_at`
+- **Trigger & RPCs**: `handle_new_user()`, `get_user_dashboard_data()`, `get_user_activity_stats(p_user_id)`, `get_next_lesson_for_enrollment(enrollment_id_param)`
 
-Adjust the actual Postgres types in Supabase if needed. The app reads/writes these fields via the Supabase client.
+## Authentication & OAuth Redirects
 
-## Authentication & OAuth redirect notes
+- Uses `@supabase/ssr` with root `middleware.ts` refreshing user sessions on every request.
+- `app/auth/AuthClient.tsx` configures Google OAuth with `redirectTo` using `NEXT_PUBLIC_SITE_URL` or falling back to `${window.location.origin}/auth/callback`.
+- Supabase Auth **Redirect URLs** must whitelist:
+  - `http://localhost:3000/auth/callback` (local development)
+  - `https://kalima-five.vercel.app/auth/callback` (production)
+- `app/auth/callback/route.ts` forwards OAuth cancellations and exchange errors cleanly to `/auth?error=...`, rendered server-side by `app/auth/page.tsx`.
 
-- The app uses the `@supabase/ssr` library, which is designed for server-side rendering frameworks like Next.js and implements the secure PKCE (Proof Key for Code Exchange) OAuth flow.
-- The `Auth` component in `app/auth/page.tsx` has its `redirectTo` prop set to point to `/auth/callback`.
-- Current deployed site: https://kalima-five.vercel.app
-- **Crucially**, the "Redirect URLs" in your Supabase project's authentication settings must include:
-  - `http://localhost:3000/auth/callback` (for local development)
-  - `https://kalima-five.vercel.app/auth/callback` (for production)
-- Any other URLs (like the root `/`) should be removed from this list to prevent the provider from choosing the wrong redirect path.
+## Key Client/Server Flows
 
-## Key client/server flows
+1. **Sign-in & Onboarding**
+   - `/auth` starts Google PKCE OAuth → `/auth/callback` exchanges `code` via `exchangeCodeForSession` → redirects to `/dashboard`.
+   - `handle_new_user()` creates a `profiles` row with `level = NULL`. On first visit to `/dashboard`, users with missing `profiles` or `level = NULL` redirect once to `/settings?onboarding=1` (with **Skip for now**).
+2. **Curricula, Syllabus & Lesson Practice**
+   - `/curricula` lists courses (`CurriculaClient.tsx`); `/curricula/[curriculumId]` shows all lessons, completion status, best scores, and Review/Practice links.
+   - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items server-side (`content_arabic`, `content_english`, `content_transliteration`), plays Arabic TTS (`ArabicSpeakButton`), captures voice/text via `VoiceRecorder`, sends multi-turn history to `POST /api/agent`, and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
+3. **Speech Processing & Voice Recording**
+   - `VoiceRecorder` pairs optional `SpeechRecognition` live transcription with `MediaRecorder` audio capture (MIME fallback + 60s max cap + self-playback preview + error retry). When `SpeechRecognition` is absent, `MediaRecorder` still captures audio for server analysis.
+   - `POST /api/speech` validates multipart audio (`5 MB` max) and supports `mock` (`simulateTranscription`) or `real` (`whisper-1`) modes.
+   - `POST /api/tts` provides authenticated OpenAI `tts-1` fallback audio when `NEXT_PUBLIC_AI_MODE=real`.
+4. **Unauthenticated Demo (`/demo`)**
+   - `/demo` pairs starter Arabic phrases, browser `speechSynthesis`, `VoiceRecorder`, and `POST /api/demo` (`lib/ai/demoResponder.ts`) to showcase multi-turn tutor replies and mock pronunciation scoring without requiring sign-in.
 
-1. Sign-in flow
-   - A user clicks "Sign in with Google" on the `/auth` page.
-   - After Google consent, the user is redirected to `/auth/callback` with an authorization `code`.
-   - The `app/middleware.ts` intercepts this request. It uses the `code` to call `supabase.auth.getSession()`, which automatically exchanges the code for a session and sets the session cookie on the response.
-   - The middleware then allows the request to proceed to the `/auth/callback` route.
-   - The callback handler simply redirects the user to `/dashboard`.
-   - The middleware runs on every subsequent request, using the session cookie to keep the user's session fresh and ensuring that Server Components can reliably access the user's authentication state.
+## Local Development Notes
 
-2. Speech processing (prototype)
-   - `VoiceRecorder` uses Web Speech API (SpeechRecognition) for live transcription and MediaRecorder to capture audio Blobs.
-   - The API `app/api/speech/route.ts` currently simulates transcription (returns mocked transcribed text and pronunciation scoring). This is a placeholder for integration with an external Speech-to-Text service (OpenAI Whisper or similar).
-
-Note: the long-term vision is to use speech transcription and generative models to run interactive voice agents (conversational tutors) that can produce dialogues, role-play scenarios, and adaptive exercises tailored to the user's level and goals.
-
-3. Demo Flow
-   - The demo route `/demo` provides an interactive experience with a mock AI agent
-   - Uses the VoiceRecorder for voice input and maintains a conversation history
-   - Makes API calls to `/api/demo/route.ts` which provides deterministic responses based on keywords
-   - Simulates a multi-turn dialogue to demonstrate the voice agent concept
-
-## Known issues and risks (current)
-
-1. **OAuth Redirect Configuration**: The authentication flow relies on the "Redirect URLs" in the Supabase dashboard being correctly set to `.../auth/callback`. If other URLs (like the root `/`) are present and more permissive, the provider might choose the wrong one, breaking the login flow and causing a server-side exception.
-
-2. VoiceRecorder considerations (low risk, after refactor)
-   - Monitor memory usage with long recordings (audioChunks in refs)
-   - Consider adding a maximum recording duration limit
-   - Add visual feedback for recording errors
-
-3. `app/api/speech/route.ts` (server) — performance and testing
-   - While basic validation for file type and size has been added, the API could be further hardened against unexpected payloads.
-   - The mock transcription uses randomness; for testing a deterministic mode would be better.
-   - When integrating a real STT provider, be careful with file size limits and streaming vs in-memory buffering.
-
-4. Supabase env vars
-   - The Supabase clients in `lib/supabase/client.ts` and `lib/supabase/server.ts` use non-null assertions (`!`) on environment variables. If these are missing in any environment (local, Vercel preview, or production), the application will fail at runtime.
-
-## Immediate recommended improvements (high value, low risk)
-
-1. Documentation: add this `docs/PROJECT.md` (✅ done) and maintain changelog entries for each change.
-2. Enrollment UX improvements:
-   - Add saving state (disable submit while saving), success feedback and error handling.
-   - Client-side validation: required fields, email format, trim input, prevent duplicate goals.
-   - Allow removing goals (small UI addition).
-3. VoiceRecorder refactor: (✅ done)
-   - Move recorder/recognition and chunk buffer to refs (✅ completed)
-   - Initialize SpeechRecognition and MediaRecorder in separate effects (✅ completed)
-   - Ensure `onstop` creates Blob from ref-held chunks reliably (✅ completed)
-4. API route hardening: (✅ done)
-   - Validate FormData entries, type checks, 400 errors (✅ completed)
-   - Add `mode` flag for mock/real STT (✅ completed)
-5. Auth hardening:
-   - Implement authorization-code+PKCE flow for better security
-   - Update redirect handling for code flow
-6. Demo improvements:
-   - Add more conversation scenarios
-   - Improve error recovery in voice recording
-   - Add loading states and transitions
-   - Track demo engagement metrics
-7. Landing page repositioning (marketing + UX)
-    - Goal: reposition the landing page copy and visual emphasis away from a pronunciation-only message toward a holistic, confidence-first spoken-Arabic learning platform powered by AI voice agents.
-    - Key messages to highlight on the landing page:
-       - "Speak Arabic with confidence — practice anytime with AI voice agents."
-       - "Personalized, voice-first lessons that adapt to your level and goals."
-       - "Role-play real conversations, get instant feedback, and build fluent speaking habits."
-    - Primary CTAs:
-       - "Try the AI Agent" (opens an interactive demo where users can speak with an AI agent)
-       - "Start Learning" (sign-up / enrollment)
-    - Feature tiles to replace or reword existing ones:
-       - AI Voice Agents — interactive conversation partners and tutors
-       - Conversation-first curriculum — practical phrases and dialogues for daily life
-       - Personalized Pathways — lessons adapt to your strengths and weaknesses
-       - Multiple Dialects & Real-world Speech — exposure to MSA and regional variants
-       - Progress & Confidence Tracking — metrics that show speaking improvements
-    - Visual / UX suggestions:
-       - Replace hero copy from "Master Arabic Speaking" / "AI-Powered Pronunciation" to confidence-focused statements above.
-       - Replace static pronunciation-focused demo button with a "Try AI Agent" flow that simulates a short role-play (2–3 turns) using the existing `VoiceRecorder` and `app/api/speech/route.ts` (mock mode can simulate agent responses).
-       - Use user-friendly visuals (people speaking, conversational bubbles, microphone iconography). Keep Arabic typography accents but emphasize human conversation.
-    - Implementation steps (concrete files to change):
-       - `components/landing-page.tsx` — update hero copy, features array, and CTA handlers.
-       - `components/audio/VoiceRecorder.tsx` — ensure the demo mode can be used by the hero "Try AI Agent" CTA (expose a callback to start a short interactive demo).
-       - `app/page.tsx` — ensure it routes to updated landing page component (already imports it).
-       - Optionally add a lightweight demo route `/demo` that runs a short AI-agent conversation using mock responses from the existing `app/api/speech/route.ts`.
-    - Example hero copy (pick one):
-       - "Speak Arabic with confidence. Practice with AI voice agents anytime, anywhere."
-       - Subheading: "Personalized voice-first lessons and conversation partners to help you speak naturally." 
-    - Quick A/B friendly variant for CTA text:
-       - Variant A: Primary CTA — "Try the AI Agent"; Secondary CTA — "Start Learning"
-       - Variant B: Primary CTA — "Start Speaking"; Secondary CTA — "Try Demo"
-
-    - Measurement: track clicks on the demo CTA and sign-ups from the hero. Monitor engagement of the demo flow to iterate on messaging.
-
-## Local Development Environment Notes
-
-### Terminal Usage
-- Use `cmd` (Command Prompt) as the default terminal for all development tasks.
-- Avoid using PowerShell, as it may have different permission settings or execution policies that can interfere with scripts.
-
-### Environment Variables
-- Create a `.env.local` file in the project root.
-- Add the following variables:
+- **Node.js**: v20+ (`@types/node` ^20, CI runs Node 20).
+- **Windows PowerShell**: Use `npm.cmd` and `npx.cmd` if `.ps1` script execution is restricted.
+- **Environment Variables**: Copy `.env.example` to `.env.local`:
   ```env
-  # Bypasses self-signed certificate errors in local development. DO NOT use in production.
-  NODE_TLS_REJECT_UNAUTHORIZED=0
+  NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+  NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+  NEXT_PUBLIC_SITE_URL=http://localhost:3000
+  NEXT_PUBLIC_AI_MODE=mock
+  OPENAI_API_KEY=
   ```
 
-## Development Environment Notes
+## Testing & Quality Gates
 
-### Terminal Usage
-- Use `cmd` as the default terminal for all development tasks
-- Avoid PowerShell due to permission restrictions
-- Always run npm commands, git operations, and other CLI tools in cmd
-
-### Environment Setup
-
-#### Terminal Configuration
-- Use Windows Command Prompt (cmd) as the default terminal in VS Code:
-  1. Open VS Code Command Palette (Ctrl+Shift+P)
-  2. Type 'Terminal: Select Default Profile'
-  3. Select 'Command Prompt'
-  4. Close and reopen VS Code
-  5. Verify by opening a new terminal (it should be cmd)
-
-#### Development Requirements
-- Node.js v18+ required
-- Use npm as package manager
-- Required environment variables in .env.local:
-  ```env
-  OPENAI_API_KEY=your_api_key_here
-  NEXT_PUBLIC_AI_MODE=mock  # Change to 'real' for OpenAI
-  ```
-- Install dependencies (in cmd terminal):
-  ```cmd
-  cd /d "D:\T42 bkp\D\Development\kalima"
-  npm install openai @types/node
-  ```
-
-## Feature Tracking & Development Status
-
-### 1. AI Conversation Agents (Core Innovation)
-- [ ] AI Agent Architecture
-  - [✅] Basic conversation flow with mock responses (v0.2.1)
-  - [✅] Integration with LLM (GPT-4) (v0.2.5, v0.2.6)
-  - [✅] Context-aware dialogue management (v0.3.9, v0.4.1)
-  - [✅] Personality and teaching style configuration (v0.2.0)
-  - [✅] Error recovery and conversation repair (v0.2.2)
-
-- [ ] Teaching Capabilities
-  - [ ] Dynamic lesson generation
-  - [ ] Adaptive difficulty adjustment
-  - [ ] Cultural context awareness
-  - [ ] Multiple teaching methods
-  - [✅] Progress-based conversation steering (v0.4.0)
-
-- [ ] Agent Specialization
-  - [✅] Conversation partner (casual dialogue) (v0.2.0)
-  - [ ] Grammar tutor (formal instruction)
-  - [ ] Cultural guide (contextual learning)
-  - [✅] Pronunciation coach (detailed feedback) (v0.2.6)
-  - [✅] Conversation partner (casual dialogue) (v0.2.0)
-  - [ ] Grammar tutor (formal instruction)
-  - [ ] Cultural guide (contextual learning)
-  - [✅] Pronunciation coach (detailed feedback) (v0.2.6)
-  - [✅] Progress mentor (tracking & motivation) (v0.4.0)
-
-### 2. Voice Interaction & Speech Processing
-- [ ] Speech Recognition
-  - [✅] Basic voice recording (WebSpeech API) (v0.1.3)
-  - [✅] Mock STT responses
-  - [✅] Real STT integration (Whisper) (v0.2.5)
-  - [ ] Streaming support for long recordings
-  - [ ] Multi-dialect recognition support
-
-- [ ] Pronunciation Analysis
-  - [✅] Basic mock scoring (v0.1.2)
-  - [ ] Phoneme-level analysis
-  - [ ] Real-time feedback
-  - [ ] Accent adaptation
-  - [✅] Detailed correction suggestions (v0.2.6)
-
-### 3. Learning Experience & Progression
-- [ ] User Profiling
-  - [✅] Basic enrollment (level/goals) (v0.1.0)
-  - [ ] Learning style assessment
-  - [ ] Detailed skill assessment
-  - [ ] Interest/context preferences
-  - [ ] Schedule/availability tracking
-
-- [✅] Curriculum Management
-  - [✅] Structured lesson content (v0.3.0, v0.3.1, v0.3.5)
-  - [ ] Dynamic difficulty progression
-  - [ ] Personalized learning paths
-  - [ ] Content recommendation engine
-  - [ ] Review scheduling system
-
-- [ ] Progress Tracking
-  - [✅] Skill progression metrics (v0.3.2, v0.3.8)
-  - [ ] Achievement system
-  - [ ] Learning analytics
-  - [ ] Performance insights
-  - [ ] Progress visualization
-
-### 4. Platform Infrastructure
-- [ ] Authentication & Security
-  - [✅] OAuth with Google (v0.1.0)
-  - [✅] Basic user profiles
-  - [✅] PKCE flow implementation
-  - [ ] Session management
-  - [ ] Rate limiting & abuse prevention
-
-- [ ] Data Management
-  - [✅] Basic Supabase integration
-  - [✅] Analytics implementation (via RPC functions) (v0.3.6, v0.3.7)
-  - [ ] Caching strategy
-  - [ ] Data retention policies
-  - [ ] Backup procedures
-
-- [ ] Performance & Reliability
-  - [✅] Basic error handling
-  - [✅] Input validation
-  - [ ] Load testing
-  - [ ] Performance monitoring
-  - [ ] Service redundancy
-
-### 5. User Experience & Interface
-- [ ] Conversation Interface
-  - [✅] Basic voice recording UI (v0.1.3, v0.4.7)
-  - [✅] Demo conversation flow (v0.1.4, v0.2.8)
-  - [ ] Rich conversation history
-  - [ ] Visual pronunciation guides
-  - [✅] Interactive corrections (v0.2.7)
-
-- [ ] Progress & Stats
-  - [✅] Dashboard implementation (v0.3.6)
-  - [✅] Progress visualizations (v0.3.6, v0.4.6)
-  - [✅] Achievement displays (Completed curricula marked on dashboard)
-  - [ ] Learning insights
-  - [ ] Goal tracking
-
-- [ ] Mobile & Responsive
-  - [✅] Basic responsive design
-  - [ ] Mobile-optimized recording
-  - [ ] Offline capabilities
-  - [ ] Push notifications
-  - [ ] Cross-device sync
-
-Legend:
-- [✅] Completed
-- [ ] Planned/In Progress
-- [-] Deferred
-
-Next Priority Items:
-1.  **Teaching Capabilities Enhancement:**
-    *   Dynamic lesson generation
-    *   Adaptive difficulty adjustment
-2.  **Pronunciation Analysis Improvement:**
-    *   Phoneme-level analysis
-    *   Real-time feedback
-3.  **Platform Infrastructure Hardening:**
-    *   PKCE flow implementation for authentication
-    *   Streaming support for long audio recordings
-
-Updated: 2025-10-07
-
-## Testing & quality gates
-
-- Add unit tests for small pure functions (e.g., `levenshteinDistance`, `calculateStringSimilarity`, `generateFeedback`).
-- Add integration tests (Jest + msw or similar) to mock Supabase responses and test the enrollment submit flow.
-- Run linter and TypeScript type checks as part of CI.
+- Typecheck: `npx tsc --noEmit`
+- Lint: `npm run lint`
+- Unit tests: `npm test` (`lib/**/*.test.ts` covering pronunciation scoring, curriculum queries, profile/dialect service, progress persistence, AI agent, and demo responder)
+- Production build: `npm run build` (strict TypeScript build checks enabled in `next.config.ts`)
+- CI workflow: `.github/workflows/ci.yml` runs typecheck, lint, Jest tests, and production build on pushes/PRs to `main`.
 
 ## Deployment Configuration (Vercel)
 
-### Environment Variables
-Ensure the following are set in Vercel project settings for all environments (Production, Preview, Development):
+- Production domain: `https://kalima-five.vercel.app`
+- Required Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE`, `OPENAI_API_KEY` (secret).
 
-1. Supabase Configuration:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+## Remaining Roadmap
 
-2. OpenAI Configuration:
-   - `OPENAI_API_KEY` (marked as secret)
-   - `NEXT_PUBLIC_AI_MODE` (set to 'real' for production)
-
-### Deployment Settings
-- Production Domain: `https://kalima-five.vercel.app`
-- Framework Preset: Next.js
-- Node.js Version: 18.x
-- Build Command: `npm run build`
-- Output Directory: `.next`
-
-### OAuth Configuration
-- Supabase redirect URL: `https://kalima-five.vercel.app/enrollment`
-- Google OAuth client must include the same redirect URL
-- Test OAuth flow in preview deployments
-
-### Build Optimization
-- Enable caching in `vercel.json`:
-  ```json
-  {
-    "crons": [],
-    "github": {
-      "silent": true
-    },
-    "functions": {
-      "app/api/**/*.ts": {
-        "memory": 1024,
-        "maxDuration": 10
-      }
-    }
-  }
-  ```
-
-### Monitoring
-- Enable Vercel Analytics
-- Set up Error Monitoring
-- Configure Performance Alerts
-
-## Roadmap (short/medium term)
-
-Priority 1 (next 1-2 weeks)
-- Fix enrollment UX: saving state, validation, delete goal.
-- Refactor `VoiceRecorder` to be robust and stop MediaRecorder correctly.
-- Add server-side validation to `app/api/speech/route.ts`.
-
-Priority 2 (1 month)
-- Integrate a real speech-to-text backend (OpenAI Whisper or similar).
-- Replace mock scoring with phoneme-level scoring or integrate an external scoring service.
-- Add tests for enrollment flow.
-
-Priority 3 (2+ months)
-- Add analytics and progress tracking in DB.
-- Add lessons management and personalized curriculum generation.
+1. **Live E2E & Integration Coverage**: Add Playwright/API integration tests for authenticated Google OAuth, `/learn`, and `/settings` flows.
+2. **Phoneme-Level Pronunciation Analysis**: Replace Levenshtein text similarity with phoneme-level scoring and word-level Whisper timestamp highlighting.
+3. **Adaptive Curriculum & Review Scheduling**: Dynamic difficulty adjustment and spaced-repetition review prompts based on historical `best_score`.
+4. **Landing Page Beta Signup Persistence**: Connect the **Join Beta** modal in `components/landing-page.tsx` to a waitlist table or email service.
 
 ## Changelog (versioned entries)
+
+- 2026-12-07 v0.9.20 — Docs & UX: Clean up docs, harden `VoiceRecorder`, upgrade `/demo`, and add Free during Beta pricing section
+  - Files changed: `README.md`, `docs/PROJECT.md`, `docs/Structure.md`, `components/audio/VoiceRecorder.tsx`, `components/audio/ArabicSpeakButton.tsx`, `components/landing-page.tsx`, `app/learn/LearnClient.tsx`, `lib/ai/demoResponder.ts` (new), `lib/ai/demoResponder.test.ts` (new), `app/api/demo/route.ts`, `app/demo/page.tsx`
+  - Reason: Replace boilerplate `README.md` and obsolete Oct 2025 sections in `docs/PROJECT.md`, decouple `MediaRecorder` from `SpeechRecognition` with transient error recovery + self-playback preview + 60s cap, add starter scenarios + browser TTS + teaching/translation cards on `/demo`, and populate the `#pricing` anchor on the landing page.
+  - Notes: Kept `/api/tts` authenticated and disabled server TTS fallback on unauthenticated `/demo`.
+
+- 2026-12-07 v0.9.19 — Feature: Rich `/learn` experience, Arabic TTS, syllabus review, multi-turn memory, and score persistence
+  - Files changed: `types/agent.d.ts`, `lib/ai/openai.ts`, `lib/ai/agent.ts`, `lib/ai/agent.test.ts`, `app/api/agent/route.ts`, `app/api/tts/route.ts` (new), `components/audio/ArabicSpeakButton.tsx` (new), `lib/services/curriculumService.ts`, `lib/services/curriculumService.test.ts`, `app/curricula/[curriculumId]/page.tsx` (new), `app/curricula/[curriculumId]/CurriculumDetailClient.tsx` (new), `app/dashboard/DashboardClient.tsx`, `app/curricula/CurriculaClient.tsx`, `app/learn/page.tsx`, `app/learn/LearnClient.tsx` (new), `lib/services/progressService.ts` (new), `lib/services/progressService.test.ts` (new), `app/api/progress/complete-lesson/route.ts`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Replace URL-encoded `?lessons=` navigation with server-loaded lesson items (showing English translations, transliteration, lesson title/objective), add browser SpeechSynthesis + OpenAI `/api/tts` Arabic playback, render user turns + AI `translation` + `teaching` cards + starter prompts, hydrate multi-turn conversation history in `/api/agent`, add `/curricula/[curriculumId]` for reviewing completed lessons, and persist `best_score`, `attempts`, and `user_enrollments.status = 'completed'`.
+  - Notes: Completion in `/learn` requires at least 1 practiced turn and shows an inline completion summary with direct next-lesson navigation.
+
+- 2026-12-07 v0.9.18 — DB: Connect live Supabase project, apply schema/security migration, and fix NULL-level onboarding trigger
+  - Files changed: `supabase/config.jsonc`, `supabase/migrations/20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql`, `lib/services/profileService.ts`, `lib/services/profileService.test.ts`, `app/dashboard/page.tsx`, `app/settings/page.tsx`, `app/settings/SettingsClient.tsx`, `Consolidated SQL Scripts.txt`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Remote `handle_new_user()` trigger auto-inserts `profiles` rows with `level = NULL`, which bypassed the initial `!profileResult.data` onboarding check; remote DB also lacked `profiles.dialect`, had a same-day streak subquery bug in `get_user_activity_stats`, and triggered function `search_path`, RLS, and FK index advisor warnings.
+  - Notes: Pushed migration `20261207232200` to `uxeoozbhtcaoretzhqzk` via Supabase CLI (`db push --remote`), verified via Supabase MCP advisors, and created gitignored `.env.local` for local testing.
+
+- 2026-12-07 v0.9.17 — Feature: Global navigation header, profile onboarding/settings, dialect wiring, and OAuth error display
+  - Files changed: `components/auth/UserMenu.tsx`, `components/landing-page.tsx`, `types/agent.d.ts`, `lib/services/profileService.ts` (new), `lib/services/profileService.test.ts` (new), `app/settings/page.tsx`, `app/settings/SettingsClient.tsx` (new), `app/dashboard/page.tsx`, `app/auth/callback/route.ts`, `app/auth/page.tsx`, `app/auth/AuthClient.tsx` (new), `app/api/agent/route.ts`, `lib/ai/agent.ts`, `lib/ai/agent.test.ts`, `app/learn/page.tsx`, `Consolidated SQL Scripts.txt`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Fix invisible/overlapping `UserMenu` on light routes and add persistent navigation, provide a real profile & dialect onboarding/settings experience, wire `level`, `dialect`, and `goals` into `ArabicAIAgent` and `VoiceRecorder`, and display OAuth callback errors on `/auth`.
+  - Notes: Added graceful fallback in `profileService.ts` if `profiles.dialect` has not yet been added via `Consolidated SQL Scripts.txt`.
+
+- 2026-12-06 v0.9.16 — Fix: Consolidate Next.js config, routing, Supabase SSR, AI agent, demo, and cleanup
+  - Files changed: `middleware.ts` (moved from `app/middleware.ts`), `app/settings/page.tsx` (moved from `page.tsx`), `next.config.ts` (removed `next.config.mjs`), `package.json`, `lib/supabase/server.ts`, `app/curricula/page.tsx`, `app/curricula/CurriculaClient.tsx`, `app/api/agent/route.ts`, `app/api/progress/complete-lesson/route.ts`, `app/auth/page.tsx`, `lib/services/curriculumService.ts`, `lib/ai/openai.ts`, `lib/ai/agent.ts`, `app/learn/page.tsx`, `app/api/demo/route.ts`, `app/demo/page.tsx`, `components/audio/VoiceRecorder.tsx`, `components/landing-page.tsx`, `Consolidated SQL Scripts.txt`, `.env.example`, `jest.config.js`, `.github/workflows/ci.yml`, `deploy.bat`, `.vscode/settings.json`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Resolve TypeScript build errors masked by `ignoreBuildErrors`, activate Next.js root middleware, fix `/settings` 404, unify `@supabase/ssr` across all routes, make `/demo` and `NEXT_PUBLIC_AI_MODE=mock` work cleanly, compare pronunciation against the active prompt instead of the AI's reply, scope `getNextLesson` to the enrollment's curriculum, and remove 12 empty 0-byte files + unused `Header.tsx`.
+  - Notes: Removed `@supabase/auth-helpers-nextjs` and added Jest unit tests for `curriculumService` and `ArabicAIAgent`.
 
 - 2025-10-19 v0.9.15 — DB: Add `completed_at` to user_lesson_progress
   - Files changed: `docs/PROJECT.md` (this file)

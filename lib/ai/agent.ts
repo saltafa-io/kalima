@@ -1,34 +1,74 @@
-import { 
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
   AgentConfig,
   ConversationContext,
   TeachingAction,
-  AgentResponse
+  AgentResponse,
 } from '../../types/agent';
-import { generateResponse, ChatMessage } from './openai';
+import { generateResponse, transcribeAudio, isMockAIMode, ChatMessage } from './openai';
+import {
+  simulateTranscription,
+  calculatePronunciationScore,
+  generateFeedback,
+} from '../analysis/pronunciation';
 import { getNextLesson } from '../services/curriculumService';
+import { getDialectMeta } from '../services/profileService';
+
+interface ParsedLLMResponse {
+  arabic: string;
+  translation?: string;
+  teaching: TeachingAction[];
+  nextPrompts: string[];
+}
+
+function safeParseJson<T>(raw: string, fallback: T): T {
+  try {
+    const cleaned = raw
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/, '');
+    return JSON.parse(cleaned) as T;
+  } catch {
+    return fallback;
+  }
+}
 
 export class ArabicAIAgent {
   private config: AgentConfig;
   private context: ConversationContext;
+  private supabase?: SupabaseClient;
 
-  constructor(config: AgentConfig, initialContext: ConversationContext) {
+  constructor(
+    config: AgentConfig,
+    initialContext: ConversationContext,
+    supabase?: SupabaseClient
+  ) {
     this.config = config;
     this.context = initialContext;
+    this.supabase = supabase;
   }
 
   private async getSystemPrompt(): Promise<string> {
     const { role, teachingStyle, traits } = this.config.personality;
-    const { userLevel, lessonTopic, focusArea } = this.context;
+    const { userLevel, dialect, userGoals, lessonTopic, focusArea } = this.context;
+    const dialectMeta = getDialectMeta(dialect);
+    const goalsLine =
+      userGoals && userGoals.length > 0
+        ? `The student's learning goals are: ${userGoals.join(', ')}.`
+        : '';
 
     return `You are an Arabic language ${role}, teaching with a ${teachingStyle} style.
 Your traits: ${traits.join(', ')}.
 The student's level is: ${userLevel}.
+Target Arabic variety: ${dialectMeta.label}.
+${goalsLine}
 The current lesson is "${lessonTopic || 'General Conversation'}".
 The learning objective for this lesson is: "${focusArea || 'Practice speaking freely'}".
 
 Your responses should:
 1. Be culturally appropriate and engaging
-2. Use Modern Standard Arabic (MSA) unless specifically teaching dialects
+2. ${dialectMeta.promptInstruction}
 3. Include transliteration when introducing new words
 4. Provide gentle corrections for mistakes
 5. Maintain conversation flow while teaching
@@ -50,178 +90,249 @@ Respond in this JSON structure:
     const messages: ChatMessage[] = [];
     this.context.previousExchanges
       .slice(-this.config.contextWindow)
-      .forEach(exchange => {
+      .forEach((exchange) => {
         messages.push({ role: 'user', content: exchange.userInput.text });
-        // The agentResponse text is the raw JSON string from the assistant
-        messages.push({ role: 'assistant', content: exchange.agentResponse.rawResponse || '' });
+        messages.push({
+          role: 'assistant',
+          content: exchange.agentResponse.rawResponse || '',
+        });
       });
     return messages;
   }
 
   private async callLLM(
-    systemPrompt: string, 
-    conversationHistory: ChatMessage[], 
+    systemPrompt: string,
+    conversationHistory: ChatMessage[],
     userInput: string
-  ): Promise<{ parsed: { arabic: string; teaching: TeachingAction[]; nextPrompts: string[] }; raw: string }> {
-    // Combine history with the new user input
-    const messages: ChatMessage[] = [...conversationHistory, { role: 'user', content: userInput }];
+  ): Promise<{ parsed: ParsedLLMResponse; raw: string }> {
+    const messages: ChatMessage[] = [
+      ...conversationHistory,
+      { role: 'user', content: userInput },
+    ];
 
-    // Generate response using OpenAI
     const response = await generateResponse(
       systemPrompt,
       messages,
       this.config.temperature
     );
 
-    // Return both the parsed JSON and the raw string for history
+    const parsed = safeParseJson<ParsedLLMResponse>(response || '{}', {
+      arabic: response || 'أهلاً! لنواصل المحادثة.',
+      teaching: [],
+      nextPrompts: [],
+    });
+
     return {
-      parsed: JSON.parse(response || '{}'),
+      parsed: {
+        arabic: parsed.arabic || 'أهلاً! لنواصل المحادثة.',
+        translation: parsed.translation,
+        teaching: Array.isArray(parsed.teaching) ? parsed.teaching : [],
+        nextPrompts: Array.isArray(parsed.nextPrompts) ? parsed.nextPrompts : [],
+      },
       raw: response,
     };
   }
 
   async processUserInput(
-    input: string, 
-    audioBlob?: Blob
+    input: string,
+    audioBlob?: Blob,
+    expectedText?: string
   ): Promise<AgentResponse> {
     try {
-      // Get system prompt and conversation history
+      let pronunciationResult:
+        | {
+            feedback: NonNullable<AgentResponse['pronunciationFeedback']>;
+            transcribedText: string;
+          }
+        | undefined;
+
+      // Analyze user audio against what the user was prompted to say (or typed)
+      const targetText = (expectedText || input || '').trim();
+      if (audioBlob) {
+        pronunciationResult = await this.analyzePronunciation(audioBlob, targetText);
+      }
+
+      const effectiveInput = input.trim() || pronunciationResult?.transcribedText || '';
+
       const systemPrompt = await this.getSystemPrompt();
       const conversationHistory = await this.prepareConversationHistory();
 
-      // Call LLM
       const llmResponse = await this.callLLM(
         systemPrompt,
         conversationHistory,
-        input,
+        effectiveInput
       );
       const llmJson = llmResponse.parsed;
-      // Process audio if provided
-      let pronunciationFeedback;
-      if (audioBlob) {
-        pronunciationFeedback = await this.analyzePronunciation(
-          audioBlob,
-          llmJson.arabic
-        );
-      }
 
-      // Update conversation context
       this.context.previousExchanges.push({
         userInput: {
-          text: input,
+          text: effectiveInput,
           audio: audioBlob,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         },
         agentResponse: {
           text: llmJson.arabic,
-          rawResponse: llmResponse.raw, // Store the raw JSON response for history
+          rawResponse: llmResponse.raw,
           feedback: llmJson.teaching?.[0]?.content,
-          corrections: pronunciationFeedback?.corrections,
+          corrections: pronunciationResult?.feedback.corrections,
           nextPrompts: llmJson.nextPrompts,
-          timestamp: Date.now()
-        }
+          timestamp: Date.now(),
+        },
       });
 
-      // Prepare response
-      const response: AgentResponse = {
+      return {
         response: llmJson.arabic,
+        translation: llmJson.translation,
         teaching: llmJson.teaching,
+        nextPrompts: llmJson.nextPrompts,
         suggestedTopics: this.generateTopicSuggestions(),
-        pronunciationFeedback,
-        nextSteps: await this.determineNextSteps()
+        pronunciationFeedback: pronunciationResult?.feedback,
+        nextSteps: await this.determineNextSteps(),
       };
-
-      return response;
-
     } catch (error) {
       console.error('Agent processing error:', error);
       return {
         response: 'عفواً، حدث خطأ. (Sorry, an error occurred.)',
-        teaching: [{
-          type: 'explain',
-          content: 'There was an error processing your input. Please try again.'
-        }],
-        error: error instanceof Error ? error.message : String(error)
+        teaching: [
+          {
+            type: 'explain',
+            content: 'There was an error processing your input. Please try again.',
+          },
+        ],
+        error: error instanceof Error ? error.message : String(error),
       };
     }
   }
 
   private async analyzePronunciation(
-    audioBlob: Blob, 
+    audioBlob: Blob,
     expectedText: string
-  ): Promise<AgentResponse['pronunciationFeedback']> {
-    // 1. Prepare the audio data for the speech API
-    const formData = new FormData();
-    formData.append('audio', audioBlob, 'recording.webm');
-    formData.append('expectedText', expectedText);
-    formData.append('mode', 'real'); // Use the real Whisper STT
+  ): Promise<{
+    feedback: NonNullable<AgentResponse['pronunciationFeedback']>;
+    transcribedText: string;
+  }> {
+    const useMock = isMockAIMode() || !process.env.OPENAI_API_KEY;
 
-    // 2. Call your existing speech API to get the transcription and score
-    // This assumes your app is running on localhost:3000. 
-    // In production, this URL should be the absolute URL of your deployment.
-    const speechApiUrl = new URL('/api/speech', process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000');
-    const speechResponse = await fetch(speechApiUrl, {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!speechResponse.ok) {
-      console.error('Speech API error:', await speechResponse.text());
-      return { score: 0, corrections: [], tips: ['Could not analyze audio.'] };
+    let transcribedText = '';
+    if (useMock) {
+      transcribedText = simulateTranscription(expectedText || 'مرحبا').transcribed;
+    } else {
+      try {
+        transcribedText = await transcribeAudio(audioBlob);
+      } catch (err) {
+        console.error('Transcription error:', err);
+        return {
+          transcribedText: '',
+          feedback: {
+            score: 0,
+            corrections: [],
+            tips: ['Could not transcribe audio. Please try speaking again.'],
+          },
+        };
+      }
     }
 
-    const speechData = await speechResponse.json();
-    const { transcribed_text, pronunciation_score } = speechData.data;
-
-    // 3. If transcription matches, return positive feedback immediately
-    if (pronunciation_score >= 0.95) {
+    if (!expectedText) {
       return {
-        score: pronunciation_score,
-        corrections: [],
-        tips: ['Excellent pronunciation! Perfect. 🎉']
+        transcribedText,
+        feedback: {
+          score: 0.85,
+          corrections: [],
+          tips: [`Heard: "${transcribedText}"`],
+        },
       };
     }
 
-    // 4. If there's a difference, ask the LLM for qualitative feedback
-    const feedbackPrompt = `As an Arabic pronunciation coach, a student was asked to say: "${expectedText}". They actually said: "${transcribed_text}". Provide short, actionable feedback. Identify the main error and give a tip to fix it. Respond in JSON like this: { "corrections": ["'said' -> 'expected'"], "tips": ["Your tip here."] }`;
-    
-    // We can reuse the `generateResponse` function for this specialized query.
-    const feedbackJsonString = await generateResponse(feedbackPrompt, [], 0.5);
-    const feedback = JSON.parse(feedbackJsonString);
+    const pronunciationScore = calculatePronunciationScore(
+      transcribedText,
+      expectedText
+    );
 
-    return { score: pronunciation_score, ...feedback };
+    if (pronunciationScore >= 0.95) {
+      return {
+        transcribedText,
+        feedback: {
+          score: pronunciationScore,
+          corrections: [],
+          tips: ['Excellent pronunciation! Perfect. 🎉'],
+        },
+      };
+    }
+
+    if (useMock) {
+      return {
+        transcribedText,
+        feedback: {
+          score: pronunciationScore,
+          corrections:
+            transcribedText !== expectedText
+              ? [`'${transcribedText}' -> '${expectedText}'`]
+              : [],
+          tips: [generateFeedback(pronunciationScore)],
+        },
+      };
+    }
+
+    const feedbackPrompt = `As an Arabic pronunciation coach, a student was asked to say: "${expectedText}". They actually said: "${transcribedText}". Provide short, actionable feedback. Identify the main error and give a tip to fix it. Respond in JSON like this: { "corrections": ["'said' -> 'expected'"], "tips": ["Your tip here."] }`;
+
+    try {
+      const feedbackJsonString = await generateResponse(feedbackPrompt, [], 0.5);
+      const feedback = safeParseJson<{ corrections?: string[]; tips?: string[] }>(
+        feedbackJsonString,
+        {}
+      );
+      return {
+        transcribedText,
+        feedback: {
+          score: pronunciationScore,
+          corrections: Array.isArray(feedback.corrections)
+            ? feedback.corrections
+            : [`'${transcribedText}' -> '${expectedText}'`],
+          tips: Array.isArray(feedback.tips) && feedback.tips.length > 0
+            ? feedback.tips
+            : [generateFeedback(pronunciationScore)],
+        },
+      };
+    } catch {
+      return {
+        transcribedText,
+        feedback: {
+          score: pronunciationScore,
+          corrections: [`'${transcribedText}' -> '${expectedText}'`],
+          tips: [generateFeedback(pronunciationScore)],
+        },
+      };
+    }
   }
 
   private generateTopicSuggestions(): string[] {
-    // With curriculum context, this could suggest related past or future lessons.
-    // For now, we keep it generic if no lesson is active.
     if (this.context.lessonTopic) {
-      // In a real implementation, you'd fetch related topics from your DB.
-      return [`More about ${this.context.lessonTopic}`, 'Review previous lesson', 'Practice a different topic'];
+      return [
+        `More about ${this.context.lessonTopic}`,
+        'Review previous lesson',
+        'Practice a different topic',
+      ];
     }
     return ['Greetings', 'Family', 'Food', 'Travel'];
   }
 
   private async determineNextSteps() {
-    // With curriculum context, this can suggest the next lesson in the sequence.
-    // This requires the enrollmentId, which we don't have in the agent context yet.
-    // This logic should be called from a place that has the enrollmentId.
-    // For demonstration, let's assume we could get it.
-    const enrollmentId = this.context.enrollmentId; // We'll need to add this to the context
-    if (enrollmentId) {
-      const nextLesson = await getNextLesson(enrollmentId);
+    const enrollmentId = this.context.enrollmentId;
+    if (enrollmentId && this.supabase) {
+      const nextLesson = await getNextLesson(this.supabase, enrollmentId);
       if (nextLesson) {
-        return [{
-          topic: nextLesson.title,
-          difficulty: 1, // This could be dynamic in the future
-          type: 'lesson'
-        }];
+        return [
+          {
+            topic: nextLesson.title,
+            difficulty: 1,
+            type: 'lesson',
+          },
+        ];
       }
     }
     return [];
   }
 
-  // Methods for adjusting agent behavior
   public updateConfig(newConfig: Partial<AgentConfig>) {
     this.config = { ...this.config, ...newConfig };
   }

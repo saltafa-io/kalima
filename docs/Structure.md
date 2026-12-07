@@ -6,68 +6,78 @@ This document provides a detailed breakdown of the key files and directories in 
 
 ```txt
 kalima/
+├── middleware.ts                   # Root Next.js middleware for Supabase session refresh.
+├── next.config.ts                  # Single Next.js configuration (strict TypeScript build).
+├── jest.config.js                  # Jest unit test configuration (ts-jest + @/ alias).
+├── .env.example                    # Template documenting required environment variables.
+├── Consolidated SQL Scripts.txt    # Supabase table schemas, RLS policies, and dashboard RPCs.
+├── supabase/
+│   ├── config.jsonc                # Linked Supabase CLI project configuration.
+│   └── migrations/
+│       └── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
 ├── app/
-│   ├── (pages)/
-│   │   ├── curricula/
-│   │   │   ├── CurriculaClient.tsx # Client component for browsing/enrolling in curricula.
-│   │   │   └── page.tsx            # Server component to fetch and display curricula.
-│   │   ├── dashboard/
-│   │   │   ├── DashboardClient.tsx # Client component for dashboard UI.
-│   │   │   └── page.tsx            # Server component for fetching dashboard data.
-│   │   ├── auth/callback/route.ts  # Server-side route for OAuth code exchange.
-│   │   ├── auth/page.tsx         # Handles user sign-in and session state.
-│   │   ├── settings/page.tsx     # Page for user profile and settings management.
-│   │   ├── demo/page.tsx           # Interactive demo of the AI agent conversation.
-│   │   ├── enrollment/page.tsx     # Page for new users to create their profile.
-│   │   ├── learn/page.tsx          # The main learning interface for lessons.
-│   │   ├── middleware.ts         # Handles session management for server-side requests.
-│   │   └── page.tsx                # The application's root landing page.
+│   ├── auth/
+│   │   ├── callback/route.ts       # Server-side route for OAuth PKCE code exchange.
+│   │   ├── AuthClient.tsx          # Google OAuth UI and error banner client component.
+│   │   └── page.tsx                # Server component forwarding OAuth ?error= to AuthClient.
+│   ├── curricula/
+│   │   ├── [curriculumId]/
+│   │   │   ├── CurriculumDetailClient.tsx # Client syllabus & lesson review view.
+│   │   │   └── page.tsx            # Server component fetching curriculum lessons + progress.
+│   │   ├── CurriculaClient.tsx     # Client component for browsing/enrolling in curricula.
+│   │   └── page.tsx                # Server component to fetch curricula & enrollments.
+│   ├── dashboard/
+│   │   ├── DashboardClient.tsx     # Client component for dashboard UI.
+│   │   └── page.tsx                # Server component for fetching dashboard data & stats.
+│   ├── demo/page.tsx               # Unauthenticated interactive demo calling /api/demo.
+│   ├── learn/
+│   │   ├── LearnClient.tsx         # Rich /learn UI with TTS, English/translit, teaching & summary.
+│   │   └── page.tsx                # Server component loading lesson items + profile dialect.
+│   ├── settings/
+│   │   ├── SettingsClient.tsx      # Onboarding & profile preferences form (name, level, dialect, goals).
+│   │   └── page.tsx                # Authenticated Server Component loading profile state.
 │   ├── api/
-│   │   ├── agent/route.ts          # API for AI agent interactions.
-│   │   ├── demo/route.ts           # API for the interactive demo.
-│   │   └── speech/route.ts         # API for speech processing (transcription/analysis).
-│   └── layout.tsx                  # Root layout for the Next.js application.
+│   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions.
+│   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads.
+│   │   ├── progress/
+│   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
+│   │   ├── speech/route.ts         # API for speech processing (mock or Whisper transcription).
+│   │   └── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
+│   ├── globals.css
+│   ├── layout.tsx                  # Root layout including UserMenu.
+│   └── page.tsx                    # Root landing page.
 ├── components/
-│   ├── auth/                     # Authentication-related components.
-│   │   └── UserMenu.tsx          # Client component for user dropdown menu.
-│   ├── audio/VoiceRecorder.tsx     # Component for recording user audio.
-│   ├── enrollment/Enrollment.tsx   # The enrollment form component.
-│   ├── feedback/
-│   │   └── PronunciationFeedback.tsx # Displays pronunciation feedback to the user.
-│   └── landing-page.tsx            # The main component for the marketing landing page.
+│   ├── auth/UserMenu.tsx           # Route-aware top navigation bar & account menu.
+│   ├── audio/
+│   │   ├── ArabicSpeakButton.tsx   # Arabic browser SpeechSynthesis + /api/tts playback button.
+│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture component.
+│   ├── feedback/PronunciationFeedback.tsx # Displays pronunciation score, corrections, and tips.
+│   └── landing-page.tsx            # Marketing landing page component (incl. Free during Beta pricing).
 ├── lib/
-│   ├── ai/                         # AI-related logic and integrations (e.g., OpenAI).
-│   ├── analysis/                   # Utility functions for analysis (e.g., scoring).
-│   ├── services/                   # Database services (e.g., curriculumService).
-│   └── supabase/                   # Supabase client management.
-│       ├── client.ts             # Client-side Supabase client (for 'use client' components).
-│       └── server.ts             # Server-side Supabase client (for Server Components/Actions).
-├── docs/
-│   └── PROJECT.md                  # This project documentation file.
-├── tsconfig.json                   # TypeScript configuration with path aliases.
-└── package.json                    # Project dependencies and scripts.
+│   ├── ai/
+│   │   ├── agent.ts                # ArabicAIAgent orchestrating LLM, pronunciation, and next steps.
+│   │   ├── agent.test.ts           # Unit tests for ArabicAIAgent mock/pronunciation/next-steps logic.
+│   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
+│   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
+│   │   └── openai.ts               # OpenAI client wrapper (GPT-4, Whisper, TTS) + mock mode.
+│   ├── analysis/
+│   │   ├── pronunciation.ts        # Levenshtein scoring, feedback, and mock transcription.
+│   │   └── pronunciation.test.ts   # Unit tests for pronunciation helpers.
+│   ├── services/
+│   │   ├── curriculumService.ts    # Curriculum, lesson practice, and getNextLesson helpers.
+│   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
+│   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.
+│   │   ├── profileService.test.ts  # Unit tests for profileService & dialect helpers.
+│   │   ├── progressService.ts      # Score/attempt accumulation and enrollment completion logic.
+│   │   └── progressService.test.ts # Unit tests for progressService.
+│   └── supabase/
+│       ├── client.ts               # Browser Supabase client (@supabase/ssr).
+│       └── server.ts               # Server Supabase client (@supabase/ssr async cookies).
+├── types/
+│   ├── agent.d.ts
+│   ├── curriculum.d.ts
+│   └── dom.d.ts
+└── docs/
+    ├── PROJECT.md                  # Architecture overview, env docs, and changelog.
+    └── Structure.md                # This project structure reference.
 ```
-## Repository layout (important files)
-
-- `app/` — Next.js app routes and pages
-  - `app/page.tsx` — root landing page (renders `components/landing-page.tsx`)
-  - `app/layout.tsx` — root layout, now includes the `UserMenu` component for authenticated users.
-  - `app/middleware.ts` — Supabase middleware for refreshing user sessions on server requests.
-  - `app/auth/page.tsx` — Supabase Auth UI page and auth state handler
-  - `app/enrollment/page.tsx` — enrollment route (protects route and passes userId to component)
-  - `app/demo/page.tsx` — interactive demo with mock AI agent conversation
-  - `app/dashboard/page.tsx` — displays user's enrolled curricula and progress
-  - `app/curricula/page.tsx` — allows users to browse and enroll in curricula
-  - `app/learn/page.tsx` — protected learning interface with voice recording
-  - `app/api/speech/route.ts` — serverless API route for speech processing with modes
-  - `app/api/demo/route.ts` — demo API with deterministic responses
-  - `app/api/agent/route.ts` — main API for interacting with the AI agent
-- `components/` — Reusable UI components
-  - `components/auth/UserMenu.tsx` — A new client component that provides a dropdown menu for logged-in users to navigate to settings or log out.
-  - `components/landing-page.tsx` — landing page with updated messaging
-  - `components/audio/VoiceRecorder.tsx` — robust speech recorder with refs
-  - `components/enrollment/Enrollment.tsx` — enrollment form and logic
-- `lib/supabase/client.ts` — Client-side Supabase client initialization.
-- `lib/supabase/server.ts` — Server-side Supabase client initialization.
-- `package.json` — dependencies and scripts
-- `.github/workflows/ci.yml` — GitHub Actions CI workflow

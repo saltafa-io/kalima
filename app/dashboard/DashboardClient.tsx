@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation'; 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { PlayCircle, PlusCircle, Flame, History } from 'lucide-react';
+import { PlayCircle, PlusCircle, Flame, History, BookOpen } from 'lucide-react';
 
 export interface RecentLesson {
   title: string;
@@ -49,33 +50,34 @@ export default function DashboardClient({
 
       if (rpcError) throw rpcError;
 
-      if (!data || data.length === 0 || !data[0].content) {
+      if (!data || data.length === 0 || !data[0].lesson_id) {
         router.push('/curricula');
         return;
       }
 
       const nextLesson = data[0];
-      const lessonContent = nextLesson.content;
-      const lessonId = nextLesson.lesson_id;
-
-      const params = new URLSearchParams();
-      params.set('lessons', JSON.stringify(lessonContent));
-      params.set('lessonId', lessonId);
-      params.set('enrollmentId', enrollmentId);
-      router.push(`/learn?${params.toString()}`);
+      router.push(`/learn?lessonId=${nextLesson.lesson_id}&enrollmentId=${enrollmentId}`);
     } catch (err) {
       setError(err instanceof Error ? `Failed to continue lesson: ${err.message}` : 'An unexpected error occurred.');
       setContinuingId(null);
     }
   };
 
-  if (error) {
-    return <div className="flex justify-center items-center min-h-screen text-red-500">Error: {error}</div>;
-  }
-
   return (
     <main className="min-h-screen bg-gray-100 p-8">
       <div className="max-w-4xl mx-auto">
+        {error && (
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 flex items-center justify-between gap-4">
+            <span className="text-sm font-medium">{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="text-sm font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-800">My Dashboard</h1>
@@ -139,20 +141,29 @@ export default function DashboardClient({
                         </p>
                       )}
                     </div>
-                    {isCompleted ? (
-                      <div className="flex items-center bg-green-100 text-green-800 font-semibold py-2 px-4 rounded-lg">
-                        Completed! 🎉
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => handleContinue(item.enrollment_id)}
-                        disabled={!!continuingId}
-                        className="flex items-center bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors disabled:bg-gray-400 shrink-0 ml-4"
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 sm:ml-4">
+                      <Link
+                        href={`/curricula/${item.curriculum_id}`}
+                        className="inline-flex items-center bg-gray-100 text-gray-800 font-semibold py-2 px-3 rounded-lg hover:bg-gray-200 transition-colors text-sm"
                       >
-                        <PlayCircle className="w-5 h-5 mr-2" />
-                        {continuingId === item.enrollment_id ? 'Loading...' : 'Continue'}
-                      </button>
-                    )}
+                        <BookOpen className="w-4 h-4 mr-1.5" />
+                        {isCompleted ? 'Review Lessons' : 'Lessons'}
+                      </Link>
+                      {isCompleted ? (
+                        <div className="flex items-center bg-green-100 text-green-800 font-semibold py-2 px-4 rounded-lg text-sm">
+                          Completed! 🎉
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => handleContinue(item.enrollment_id)}
+                          disabled={!!continuingId}
+                          className="flex items-center bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors disabled:bg-gray-400 text-sm"
+                        >
+                          <PlayCircle className="w-5 h-5 mr-2" />
+                          {continuingId === item.enrollment_id ? 'Loading...' : 'Continue'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-4">
                     <div className="flex justify-between items-center text-sm text-gray-600 mb-1">

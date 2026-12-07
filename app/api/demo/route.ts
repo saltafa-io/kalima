@@ -1,26 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  simulateTranscription,
+  calculatePronunciationScore,
+  generateFeedback,
+} from '@/lib/analysis/pronunciation';
+import { buildDemoResponse } from '@/lib/ai/demoResponder';
+import type { AgentResponse } from '@/types/agent';
+
+function parseHistoryCount(rawHistory: FormDataEntryValue | null): number {
+  if (typeof rawHistory !== 'string' || !rawHistory.trim()) return 0;
+  try {
+    const parsed = JSON.parse(rawHistory) as unknown;
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
-    const transcript = (formData.get('transcript') as string) || '';
+    const inputVal = formData.get('input') ?? formData.get('transcript');
+    const audioVal = formData.get('audio');
+    const expectedTextVal = formData.get('expectedText');
+    const historyCount = parseHistoryCount(formData.get('history'));
 
-    // Deterministic keyword-based mock reply logic
-    const normalized = transcript.trim().toLowerCase();
-    let reply = '';
-    if (!normalized) {
-      reply = 'مرحبًا! قل شيئًا بالعربية أو اكتب جملة لتجربة المحادثة.';
-    } else if (normalized.includes('مرحبا') || normalized.includes('اهلا') || normalized.includes('أهلا')) {
-      reply = 'أهلًا! كيف يمكنني مساعدتك اليوم؟ هل تريد ممارسة محادثة بسيطة؟';
-    } else if (normalized.includes('شكرا') || normalized.includes('شكرا لك')) {
-      reply = 'على الرحب والسعة! هل تود تجربة جملة أخرى؟';
-    } else if (normalized.includes('اين') || normalized.includes('أين') || normalized.includes('مكان')) {
-      reply = 'يمكنك أن تسأل: "أين أقرب مطعم؟" أو "كيف أصل إلى المركز؟"';
-    } else {
-      reply = `سمعت: "${transcript}". جيد — جرّب أن ترد على سؤالي التالي: كيف تقول "أريد قهوة" بالعربية؟`;
+    const rawInput = typeof inputVal === 'string' ? inputVal.trim() : '';
+    const expectedText =
+      typeof expectedTextVal === 'string' && expectedTextVal.trim()
+        ? expectedTextVal.trim()
+        : rawInput || 'مرحباً، كيف حالك؟';
+    const hasAudio = audioVal instanceof Blob && audioVal.size > 0;
+
+    let pronunciationFeedback: AgentResponse['pronunciationFeedback'];
+    let effectiveInput = rawInput;
+
+    if (hasAudio) {
+      const mock = simulateTranscription(expectedText);
+      if (!effectiveInput) {
+        effectiveInput = mock.transcribed;
+      }
+      const score = calculatePronunciationScore(mock.transcribed, expectedText);
+      pronunciationFeedback = {
+        score,
+        corrections:
+          mock.transcribed !== expectedText
+            ? [`'${mock.transcribed}' -> '${expectedText}'`]
+            : [],
+        tips: [generateFeedback(score)],
+      };
     }
 
-    return NextResponse.json({ success: true, reply });
+    const demoReply = buildDemoResponse(effectiveInput, historyCount);
+
+    const payload: AgentResponse = {
+      ...demoReply,
+      pronunciationFeedback,
+    };
+
+    return NextResponse.json(payload);
   } catch (err) {
     console.error('Demo API error:', err);
     return NextResponse.json({ error: 'Demo failed' }, { status: 500 });

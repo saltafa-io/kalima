@@ -6,6 +6,17 @@ export type TeachingStyle = 'casual' | 'formal' | 'encouraging' | 'challenging';
 
 export type UserLevel = 'beginner' | 'intermediate' | 'advanced';
 
+export type ArabicDialect = 'msa' | 'egyptian' | 'levantine' | 'gulf';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  level: UserLevel;
+  dialect: ArabicDialect;
+  goals: string[];
+}
+
 export interface AgentPersonality {
   role: AgentRole;
   teachingStyle: TeachingStyle;
@@ -14,6 +25,7 @@ export interface AgentPersonality {
 
 export interface ConversationContext {
   userLevel: UserLevel;
+  dialect?: ArabicDialect;
   curriculumId?: string; // From user_enrollments
   enrollmentId?: string; // From user_enrollments
   lessonId?: string;     // From user_lesson_progress
@@ -61,10 +73,17 @@ export interface LearningProgress {
   skillLevels: Record<string, number>; // e.g., {pronunciation: 0.8, grammar: 0.6}
 }
 
+export interface AgentTurnSummary {
+  userText: string;
+  assistantText: string;
+}
+
 // Response from the AI agent API
 export interface AgentResponse {
   response: string;
+  translation?: string;
   teaching: TeachingAction[];
+  nextPrompts?: string[];
   suggestedTopics?: string[];
   pronunciationFeedback?: {
     score: number;

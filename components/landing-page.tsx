@@ -35,16 +35,13 @@ const LandingPage: React.FC = () => {
   };
 
   const handleDemo = () => {
-    setModalContent({
-      title: 'Demo Feature',
-      body: 'In the full app, this would use the Web Audio API to record your voice and send it to our AI for analysis.',
-    });
+    router.push('/demo');
   };
 
   const handleJoinBeta = () => {
     setModalContent({
       title: 'Join the Beta!',
-      body: 'A beta signup form would appear here. We&apos;d collect your email and send you early access when available.',
+      body: "A beta signup form would appear here. We'd collect your email and send you early access when available.",
     });
   };
 
@@ -93,7 +90,7 @@ const LandingPage: React.FC = () => {
       role: 'Arabic Teacher',
     },
     {
-      text: '“I&apos;ve tried many language apps, but none focus on pronunciation like Kalima. It&apos;s exactly what I needed to improve my speaking.”',
+      text: "“I've tried many language apps, but none focus on pronunciation like Kalima. It's exactly what I needed to improve my speaking.”",
       author: 'Maria L.',
       role: 'Business Professional',
     },
@@ -101,7 +98,7 @@ const LandingPage: React.FC = () => {
 
   const stats = [
     { value: '95%', label: 'Pronunciation Accuracy' },
-    { value: '10K+', label: 'Words &amp; Phrases' },
+    { value: '10K+', label: 'Words & Phrases' },
     { value: '50+', label: 'Interactive Lessons' },
     { value: '24/7', label: 'AI Tutor Available' },
   ];
@@ -134,7 +131,7 @@ const LandingPage: React.FC = () => {
             >
               كليمة Kalima
             </div>
-            <div className="hidden md:flex space-x-8">
+            <div className="hidden md:flex space-x-8 md:pr-32">
               {['Features', 'Demo', 'Pricing', 'Contact'].map((item) => (
                 <button
                   key={item}
@@ -248,6 +245,35 @@ const LandingPage: React.FC = () => {
                 <div className="text-gray-600 font-semibold">{label}</div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section id="pricing" className="py-20 bg-gray-50">
+        <div className="container mx-auto px-4 max-w-3xl text-center">
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 mb-3">
+            Beta Access
+          </span>
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">Free during Beta</h2>
+          <p className="text-gray-600 mb-8 max-w-xl mx-auto">
+            Get full access to structured Arabic curricula, AI conversation tutors, pronunciation feedback, and progress tracking at no cost while Kalima is in beta.
+          </p>
+          <div className="bg-white rounded-2xl shadow-md border border-gray-200 p-8 max-w-md mx-auto">
+            <div className="text-4xl font-bold text-blue-600 mb-2">$0</div>
+            <p className="text-sm text-gray-500 mb-6">Included during beta</p>
+            <ul className="text-sm text-gray-700 space-y-2.5 text-left mb-6">
+              <li>• All Arabic curricula and guided lesson phrases</li>
+              <li>• Voice &amp; text practice with AI conversation feedback</li>
+              <li>• Dialect customization (MSA, Egyptian, Levantine, Gulf)</li>
+              <li>• Streaks, scores, and lesson review tracking</li>
+            </ul>
+            <button
+              onClick={() => router.push('/auth')}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-full transition"
+            >
+              Start Learning Free
+            </button>
           </div>
         </div>
       </section>

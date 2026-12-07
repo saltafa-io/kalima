@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { supabase } from '../../lib/supabase';
+import { createClient } from '@/lib/supabase/client';
 import { Curriculum } from '../../types/curriculum';
 import type { User } from '@supabase/supabase-js';
 import { TrendingUp, Search } from 'lucide-react';
@@ -15,6 +16,7 @@ interface CurriculaClientProps {
 
 export default function CurriculaClient({ initialCurricula, initialEnrolledIds, user }: CurriculaClientProps) {
   const router = useRouter();
+  const [supabase] = useState(() => createClient());
   const [curricula] = useState<Curriculum[]>(initialCurricula);
   const [enrolledCurriculaIds] = useState<Set<string>>(new Set(initialEnrolledIds));
   const [error, setError] = useState<string | null>(null);
@@ -51,22 +53,7 @@ export default function CurriculaClient({ initialCurricula, initialEnrolledIds, 
       }
 
       const firstLessonId = lessons[0].id;
-
-      const { data: lessonItems, error: itemsError } = await supabase
-        .from('lesson_items')
-        .select('content_arabic')
-        .eq('lesson_id', firstLessonId)
-        .order('order');
-
-      if (itemsError) throw itemsError;
-
-      const lessonContent = lessonItems?.map(item => item.content_arabic) || [];
-      
-      const params = new URLSearchParams();
-      params.set('lessons', JSON.stringify(lessonContent));
-      params.set('lessonId', firstLessonId);
-      params.set('enrollmentId', enrollmentId);
-      router.push(`/learn?${params.toString()}`);
+      router.push(`/learn?lessonId=${firstLessonId}&enrollmentId=${enrollmentId}`);
 
     } catch (err) {
       if (err instanceof Error) {
@@ -130,11 +117,32 @@ export default function CurriculaClient({ initialCurricula, initialEnrolledIds, 
                 <p className="text-gray-600 mb-4">{curriculum.description}</p>
                 <div className="flex items-center text-sm text-gray-500"><TrendingUp className="w-4 h-4 mr-2" />Level: <span className="font-medium ml-1 capitalize">{curriculum.target_level}</span></div>
               </div>
-              {enrolledCurriculaIds.has(curriculum.id) ? (
-                <button onClick={() => router.push('/dashboard')} className="mt-6 w-full bg-gray-200 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors flex items-center justify-center">Enrolled (Go to Dashboard)</button>
-              ) : (
-                <button onClick={() => handleEnroll(curriculum)} disabled={!!enrolling} className="mt-6 w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center">{enrolling === curriculum.id ? 'Enrolling...' : 'Start Learning'}</button>
-              )}
+              <div className="mt-6 flex gap-2">
+                {enrolledCurriculaIds.has(curriculum.id) ? (
+                  <Link
+                    href={`/curricula/${curriculum.id}`}
+                    className="w-full bg-gray-100 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center"
+                  >
+                    View Lessons
+                  </Link>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleEnroll(curriculum)}
+                      disabled={!!enrolling}
+                      className="flex-1 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center"
+                    >
+                      {enrolling === curriculum.id ? 'Enrolling...' : 'Start Learning'}
+                    </button>
+                    <Link
+                      href={`/curricula/${curriculum.id}`}
+                      className="px-4 py-2 border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center"
+                    >
+                      Syllabus
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>

@@ -6,8 +6,8 @@ describe('calculatePronunciationScore', () => {
   });
 
   it('should return a score based on Levenshtein similarity for different strings', () => {
-    // 'مرحباً' vs 'مرحبا' -> 1 edit distance, length 5. Similarity = (5-1)/5 = 0.8
-    expect(calculatePronunciationScore('مرحباً', 'مرحبا')).toBeCloseTo(0.8);
+    // 'مرحباً' (6 code units incl. tanwin) vs 'مرحبا' (5) -> 1 edit distance, max length 6. Similarity = (6-1)/6
+    expect(calculatePronunciationScore('مرحباً', 'مرحبا')).toBeCloseTo(5 / 6);
   });
 
   it('should return the minimum score (0.3) for very different strings', () => {

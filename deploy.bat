@@ -58,12 +58,8 @@ echo [STEP 2/3] Build successful.
 echo.
 echo --- Staging, Committing, and Pushing to Git ---
 
-REM Get current date in YYYY-MM-DD format
-for /f "tokens=2 delims==" %%a in ('wmic OS Get localdatetime /value') do set "dt=%%a"
-set "YYYY=%dt:~0,4%"
-set "MM=%dt:~4,2%"
-set "DD=%dt:~6,2%"
-set "current_date=%YYYY%-%MM%-%DD%"
+REM Get current date in YYYY-MM-DD format (without deprecated wmic)
+for /f "delims=" %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do set "current_date=%%a"
 
 REM Construct commit message
 set "commit_message=%current_date% %version% - %message%"

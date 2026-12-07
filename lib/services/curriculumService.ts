@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Curriculum, LessonItem, UserEnrollment } from '@/types/curriculum';
 
 export interface NextLessonInfo {
   lessonId: string;
@@ -6,19 +7,64 @@ export interface NextLessonInfo {
   objective: string;
 }
 
+export interface LessonWithProgress {
+  id: string;
+  curriculum_id: string;
+  order: number;
+  title: string;
+  objective: string;
+  status: 'not-started' | 'in-progress' | 'completed';
+  best_score: number | null;
+  attempts: number;
+  completed_at: string | null;
+}
+
+export interface CurriculumWithProgress {
+  curriculum: Curriculum;
+  enrollment: UserEnrollment | null;
+  lessons: LessonWithProgress[];
+}
+
+export interface LessonPracticeData {
+  lesson: {
+    id: string;
+    curriculum_id: string;
+    curriculum_name: string;
+    order: number;
+    title: string;
+    objective: string;
+  };
+  items: LessonItem[];
+  enrollmentId: string | null;
+  progress: {
+    status: 'not-started' | 'in-progress' | 'completed';
+    best_score: number | null;
+    attempts: number;
+  } | null;
+}
+
 /**
  * Fetches the next uncompleted lesson for a user within a specific curriculum enrollment.
- * This function relies on the `get_next_lesson_for_enrollment` RPC function in Supabase.
- *
- * @param enrollmentId The user's enrollment ID.
- * @returns A promise that resolves to the next lesson's information, or null if not found or completed.
+ * Scopes the lesson lookup to the enrollment's curriculum_id and ignores completed lessons.
  */
 export async function getNextLesson(
   supabase: SupabaseClient,
   enrollmentId: string
 ): Promise<NextLessonInfo | null> {
   try {
-    // First, get the IDs of all completed lessons for this enrollment
+    const { data: enrollment, error: enrollmentError } = await supabase
+      .from('user_enrollments')
+      .select('curriculum_id')
+      .eq('id', enrollmentId)
+      .maybeSingle();
+
+    if (enrollmentError) {
+      throw new Error(enrollmentError.message, { cause: enrollmentError });
+    }
+    if (!enrollment?.curriculum_id) {
+      return null;
+    }
+
     const { data: completedLessons, error: progressError } = await supabase
       .from('user_lesson_progress')
       .select('lesson_id')
@@ -28,27 +74,214 @@ export async function getNextLesson(
     if (progressError) {
       throw new Error(progressError.message, { cause: progressError });
     }
-    const completedLessonIds = (completedLessons || []).map(p => p.lesson_id);
+    const completedSet = new Set((completedLessons || []).map((p) => p.lesson_id));
 
-    // Then, find the first lesson that is NOT in the completed list
-    const query = supabase
+    const { data: lessons, error: lessonsError } = await supabase
       .from('lessons')
-      .select('id, title, objective');
-    
-    if (completedLessonIds.length > 0) {
-      query.not('id', 'in', `(${completedLessonIds.join(',')})`);
+      .select('id, title, objective')
+      .eq('curriculum_id', enrollment.curriculum_id)
+      .order('order', { ascending: true });
+
+    if (lessonsError) {
+      throw new Error(lessonsError.message, { cause: lessonsError });
     }
 
-    const { data: nextLessonData, error: nextLessonError } = await query.order('order').limit(1).single();
-
-    if (nextLessonError) {
-      throw new Error(nextLessonError.message, { cause: nextLessonError });
-    }
+    const nextLessonData = (lessons || []).find((lesson) => !completedSet.has(lesson.id));
     if (!nextLessonData) return null;
 
-    return { lessonId: nextLessonData.id, title: nextLessonData.title, objective: nextLessonData.objective };
+    return {
+      lessonId: nextLessonData.id,
+      title: nextLessonData.title,
+      objective: nextLessonData.objective,
+    };
   } catch (error) {
     console.error('Error fetching next lesson:', error);
     return null;
   }
+}
+
+/**
+ * Loads a curriculum, its ordered lessons, and the authenticated user's enrollment & lesson progress.
+ */
+export async function getCurriculumWithProgress(
+  supabase: SupabaseClient,
+  userId: string,
+  curriculumId: string
+): Promise<CurriculumWithProgress | null> {
+  const [curriculumResult, lessonsResult, enrollmentResult] = await Promise.all([
+    supabase.from('curricula').select('*').eq('id', curriculumId).maybeSingle(),
+    supabase
+      .from('lessons')
+      .select('id, curriculum_id, order, title, objective')
+      .eq('curriculum_id', curriculumId)
+      .order('order', { ascending: true }),
+    supabase
+      .from('user_enrollments')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('curriculum_id', curriculumId)
+      .maybeSingle(),
+  ]);
+
+  if (curriculumResult.error) {
+    throw new Error(curriculumResult.error.message, { cause: curriculumResult.error });
+  }
+  if (!curriculumResult.data) {
+    return null;
+  }
+  if (lessonsResult.error) {
+    throw new Error(lessonsResult.error.message, { cause: lessonsResult.error });
+  }
+  if (enrollmentResult.error) {
+    throw new Error(enrollmentResult.error.message, { cause: enrollmentResult.error });
+  }
+
+  const enrollment = (enrollmentResult.data as UserEnrollment | null) || null;
+  const progressByLesson = new Map<
+    string,
+    {
+      status: 'not-started' | 'in-progress' | 'completed';
+      best_score: number | null;
+      attempts: number;
+      completed_at: string | null;
+    }
+  >();
+
+  if (enrollment) {
+    const { data: progressRows, error: progressError } = await supabase
+      .from('user_lesson_progress')
+      .select('lesson_id, status, best_score, attempts, completed_at')
+      .eq('enrollment_id', enrollment.id);
+
+    if (progressError) {
+      throw new Error(progressError.message, { cause: progressError });
+    }
+
+    for (const row of progressRows || []) {
+      progressByLesson.set(row.lesson_id, {
+        status: row.status,
+        best_score: typeof row.best_score === 'number' ? row.best_score : null,
+        attempts: typeof row.attempts === 'number' ? row.attempts : 0,
+        completed_at: row.completed_at || null,
+      });
+    }
+  }
+
+  const lessons: LessonWithProgress[] = (lessonsResult.data || []).map((lesson) => {
+    const progress = progressByLesson.get(lesson.id);
+    return {
+      id: lesson.id,
+      curriculum_id: lesson.curriculum_id,
+      order: lesson.order,
+      title: lesson.title,
+      objective: lesson.objective || '',
+      status: progress?.status || 'not-started',
+      best_score: progress?.best_score ?? null,
+      attempts: progress?.attempts ?? 0,
+      completed_at: progress?.completed_at ?? null,
+    };
+  });
+
+  return {
+    curriculum: curriculumResult.data as Curriculum,
+    enrollment,
+    lessons,
+  };
+}
+
+/**
+ * Loads full lesson metadata, ordered lesson_items (with English & transliteration),
+ * and existing progress for the `/learn` server component.
+ */
+export async function getLessonForPractice(
+  supabase: SupabaseClient,
+  userId: string,
+  lessonId: string,
+  requestedEnrollmentId?: string | null
+): Promise<LessonPracticeData | null> {
+  const [lessonResult, itemsResult] = await Promise.all([
+    supabase
+      .from('lessons')
+      .select('id, curriculum_id, order, title, objective')
+      .eq('id', lessonId)
+      .maybeSingle(),
+    supabase
+      .from('lesson_items')
+      .select('id, lesson_id, order, content_arabic, content_english, content_transliteration, created_at')
+      .eq('lesson_id', lessonId)
+      .order('order', { ascending: true }),
+  ]);
+
+  if (lessonResult.error) {
+    throw new Error(lessonResult.error.message, { cause: lessonResult.error });
+  }
+  if (!lessonResult.data) {
+    return null;
+  }
+  if (itemsResult.error) {
+    throw new Error(itemsResult.error.message, { cause: itemsResult.error });
+  }
+
+  const lessonRow = lessonResult.data;
+
+  const [curriculumResult, enrollmentResult] = await Promise.all([
+    supabase.from('curricula').select('id, name').eq('id', lessonRow.curriculum_id).maybeSingle(),
+    requestedEnrollmentId
+      ? supabase
+          .from('user_enrollments')
+          .select('id')
+          .eq('id', requestedEnrollmentId)
+          .eq('user_id', userId)
+          .maybeSingle()
+      : supabase
+          .from('user_enrollments')
+          .select('id')
+          .eq('curriculum_id', lessonRow.curriculum_id)
+          .eq('user_id', userId)
+          .maybeSingle(),
+  ]);
+
+  if (curriculumResult.error) {
+    throw new Error(curriculumResult.error.message, { cause: curriculumResult.error });
+  }
+  if (enrollmentResult.error) {
+    throw new Error(enrollmentResult.error.message, { cause: enrollmentResult.error });
+  }
+
+  const enrollmentId = enrollmentResult.data?.id ?? null;
+  let progress: LessonPracticeData['progress'] = null;
+
+  if (enrollmentId) {
+    const { data: progressRow, error: progressError } = await supabase
+      .from('user_lesson_progress')
+      .select('status, best_score, attempts')
+      .eq('enrollment_id', enrollmentId)
+      .eq('lesson_id', lessonRow.id)
+      .maybeSingle();
+
+    if (progressError) {
+      throw new Error(progressError.message, { cause: progressError });
+    }
+    if (progressRow) {
+      progress = {
+        status: progressRow.status,
+        best_score: typeof progressRow.best_score === 'number' ? progressRow.best_score : null,
+        attempts: typeof progressRow.attempts === 'number' ? progressRow.attempts : 0,
+      };
+    }
+  }
+
+  return {
+    lesson: {
+      id: lessonRow.id,
+      curriculum_id: lessonRow.curriculum_id,
+      curriculum_name: curriculumResult.data?.name || 'Curriculum',
+      order: lessonRow.order,
+      title: lessonRow.title,
+      objective: lessonRow.objective || '',
+    },
+    items: (itemsResult.data || []) as LessonItem[],
+    enrollmentId,
+    progress,
+  };
 }

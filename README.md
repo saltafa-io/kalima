@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kalima (كليمة)
 
-## Getting Started
+AI-powered platform for learning and practicing spoken Arabic through voice-first lessons, interactive AI conversation partners, pronunciation feedback, and dialect customization.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Google OAuth & Onboarding**: PKCE OAuth via Supabase SSR (`@supabase/ssr`), first-time profile setup (display name, proficiency level, preferred Arabic dialect, learning goals), and `/settings` preferences management.
+- **Curricula & Syllabus Review**: Browse, search, filter, and enroll in structured curricula (`/curricula`), inspect lesson-by-lesson scores and attempts (`/curricula/[curriculumId]`), and review completed lessons.
+- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with English meanings and transliteration, Arabic audio playback (`window.speechSynthesis` + OpenAI `tts-1` fallback via `/api/tts`), multi-turn AI tutor replies (`translation`, `teaching` actions, starter prompts), and pronunciation scoring.
+- **Interactive Unauthenticated Demo (`/demo`)**: Try starter Arabic phrases, voice recording with self-playback preview, and simulated tutor feedback without signing in (`/api/demo`).
+- **Progress Dashboard (`/dashboard`)**: Displays streaks, recent completed lessons, and curriculum completion bars via Supabase Postgres RPCs.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Framework**: Next.js 15 (App Router), React 19, TypeScript
+- **Styling**: Tailwind CSS v4
+- **Auth & Database**: Supabase (Google OAuth, Postgres, RLS, RPCs, CLI migrations)
+- **AI & Speech**: OpenAI (`gpt-4-1106-preview`, `whisper-1`, `tts-1`), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **Testing & CI**: Jest (`ts-jest`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Quick Start
 
-## Learn More
+1. **Install dependencies** (in Windows PowerShell use `npm.cmd` / `npx.cmd` if `.ps1` execution policy is restricted):
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   npm install
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. **Configure environment variables**:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   Copy [.env.example](file:///D:/dev/kalima/.env.example) to `.env.local` and fill in your credentials:
 
-## Deploy on Vercel
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   NEXT_PUBLIC_AI_MODE=mock
+   OPENAI_API_KEY=your-openai-api-key
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   - Keep `NEXT_PUBLIC_AI_MODE=mock` for offline local testing without OpenAI API calls.
+   - Switch to `NEXT_PUBLIC_AI_MODE=real` with a valid `OPENAI_API_KEY` for live GPT-4, Whisper STT, and OpenAI TTS.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. **Database schema & migrations**:
+
+   Database migrations live under `supabase/migrations/` (and full schema/RPC reference is in [Consolidated SQL Scripts.txt](file:///D:/dev/kalima/Consolidated%20SQL%20Scripts.txt)):
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <YOUR_PROJECT_REF>
+   npx supabase db push --remote
+   ```
+
+   Ensure your Supabase Auth **Redirect URLs** include `http://localhost:3000/auth/callback` (and your production `/auth/callback` URL).
+
+4. **Run the development server**:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000).
+
+## Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start Next.js development server |
+| `npm run build` | Run strict production build (`next build`) |
+| `npm run start` | Serve production build (`next start`) |
+| `npm run lint` | Run ESLint (`next lint`) |
+| `npm test` | Run Jest unit tests (`lib/**/*.test.ts`) |
+| `npx tsc --noEmit` | Run TypeScript type check |
+
+## Documentation
+
+- [docs/PROJECT.md](file:///D:/dev/kalima/docs/PROJECT.md) — Architecture, flows, data model, deployment notes, and versioned changelog
+- [docs/Structure.md](file:///D:/dev/kalima/docs/Structure.md) — Repository directory and file reference
+- [Consolidated SQL Scripts.txt](file:///D:/dev/kalima/Consolidated%20SQL%20Scripts.txt) — Consolidated Postgres schema, RLS policies, and RPC definitions

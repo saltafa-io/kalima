@@ -17,8 +17,13 @@ export default async function DashboardPage() {
   const [dashboardResult, activityResult, profileResult] = await Promise.all([
     supabase.rpc('get_user_dashboard_data'),
     supabase.rpc('get_user_activity_stats', { p_user_id: authData.user.id }),
-    supabase.from('profiles').select('name').eq('id', authData.user.id).single(),
+    supabase.from('profiles').select('id, name, level').eq('id', authData.user.id).maybeSingle(),
   ]);
+
+  // First-time signed-in users without a profile row or with NULL level are guided once through onboarding
+  if (!profileResult.error && (!profileResult.data || !profileResult.data.level)) {
+    redirect('/settings?onboarding=1');
+  }
 
   // Process and enrich data
   const { data: rpcData, error: rpcError } = dashboardResult;
