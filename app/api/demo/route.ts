@@ -3,6 +3,7 @@ import {
   simulateTranscription,
   calculatePronunciationScore,
   generateFeedback,
+  buildWordCorrections,
 } from '@/lib/analysis/pronunciation';
 import { buildDemoResponse } from '@/lib/ai/demoResponder';
 import type { AgentResponse } from '@/types/agent';
@@ -43,10 +44,7 @@ export async function POST(request: NextRequest) {
       const score = calculatePronunciationScore(mock.transcribed, expectedText);
       pronunciationFeedback = {
         score,
-        corrections:
-          mock.transcribed !== expectedText
-            ? [`'${mock.transcribed}' -> '${expectedText}'`]
-            : [],
+        corrections: buildWordCorrections(mock.transcribed, expectedText),
         tips: [generateFeedback(score)],
       };
     }

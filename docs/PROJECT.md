@@ -26,6 +26,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 - `profiles`: `id` (uuid PK -> `auth.users`), `name`, `email`, `level` (`beginner | intermediate | advanced`, nullable until onboarding completes), `dialect` (`msa | egyptian | levantine | gulf`), `goals` (`text[]`), `created_at`
 - `auth_errors`: `id`, `error_message`, `error_details`, `created_at` (written internally by `SECURITY DEFINER` `handle_new_user()` trigger; explicit deny-all RLS policy blocks direct API access)
+- `beta_waitlist`: `id`, `email` (`UNIQUE`, format-constrained), `name`, `source`, `created_at` (write-only `INSERT` access for `anon`/`authenticated`; reads blocked from client roles)
 - `curricula`: `id`, `name`, `description`, `target_level`, `created_at`
 - `lessons`: `id`, `curriculum_id`, `order`, `title`, `objective`, `created_at`
 - `lesson_items`: `id`, `lesson_id`, `order`, `content_arabic`, `content_english`, `content_transliteration`, `created_at`
@@ -88,12 +89,16 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Remaining Roadmap
 
-1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**, and run **Upgrade project** in **Project Settings → Infrastructure** for the latest Postgres 17 minor security patch. *(Leaked password protection requires Supabase Pro Plan or above.)*
-2. **Phoneme-Level Pronunciation Analysis**: Replace Levenshtein text similarity in `lib/analysis/pronunciation.ts` with Arabic diacritic normalization, phoneme-level scoring, and word-level Whisper timestamp highlighting.
+1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
+2. **Word-Level Whisper Timestamp & Phoneme Feedback**: Upgrade word comparison in `lib/analysis/pronunciation.ts` with Whisper segment/word timestamps and phoneme-level acoustic feedback when running in live OpenAI mode.
 3. **Adaptive Curriculum & Review Scheduling**: Dynamic difficulty adjustment and spaced-repetition review prompts based on historical `best_score`.
-4. **Landing Page Beta Signup Persistence**: Connect the **Join Beta** modal in `components/landing-page.tsx` to a waitlist table or email service.
 
 ## Changelog (versioned entries)
+
+- 2026-12-08 v0.9.23 — UX & Scoring: Persist Join Beta waitlist signups, remove landing splash delay, and normalize Arabic pronunciation scoring
+  - Files changed: `supabase/migrations/20261208013000_create_beta_waitlist.sql` (new), `Consolidated SQL Scripts.txt`, `app/api/waitlist/route.ts` (new), `components/landing-page.tsx`, `lib/analysis/pronunciation.ts`, `lib/analysis/pronunciation.test.ts`, `lib/ai/agent.ts`, `app/api/demo/route.ts`, `e2e/support/mockSupabaseServer.mjs`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Replace placeholder Join Beta modal with validated `/api/waitlist` persistence into write-only `public.beta_waitlist`, remove the 1-second landing splash screen so `/` renders immediately, and add Arabic diacritic/punctuation normalization + graded orthographic variant scoring + word-level correction hints in pronunciation evaluation.
+  - Notes: Tested `beta_waitlist` RLS/grants with Supabase advisors (`0` SQL/RLS lints) and updated unit + Playwright E2E suites.
 
 - 2026-12-08 v0.9.22 — Security & Testing: Harden Supabase grants/extensions and add Playwright E2E suite
   - Files changed: `supabase/migrations/20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql` (new), `Consolidated SQL Scripts.txt`, `app/auth/callback/route.ts`, `components/auth/UserMenu.tsx`, `package.json`, `package-lock.json`, `next.config.ts`, `.gitignore`, `playwright.config.ts` (new), `e2e/support/mockSupabaseServer.mjs` (new), `e2e/support/startE2eStack.mjs` (new), `e2e/support/testHelpers.ts` (new), `e2e/landing-and-auth.spec.ts` (new), `e2e/demo.spec.ts` (new), `e2e/onboarding-and-settings.spec.ts` (new), `e2e/curricula-and-learn.spec.ts` (new), `e2e/navigation-and-signout.spec.ts` (new), `.github/workflows/ci.yml`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`

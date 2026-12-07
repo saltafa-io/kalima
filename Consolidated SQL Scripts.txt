@@ -21,6 +21,17 @@ CREATE TABLE IF NOT EXISTS public.auth_errors (
   created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS public.beta_waitlist (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  name text,
+  source text NOT NULL DEFAULT 'landing-beta',
+  created_at timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT beta_waitlist_email_format CHECK (
+    email ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$'
+  )
+);
+
 -- 2. Curricula, Lessons, and Lesson Items
 CREATE TABLE IF NOT EXISTS public.curricula (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -80,6 +91,7 @@ CREATE INDEX IF NOT EXISTS idx_user_lesson_progress_lesson_id ON public.user_les
 
 -- 5. Enable Row Level Security (RLS)
 ALTER TABLE public.auth_errors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.beta_waitlist ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.curricula ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lessons ENABLE ROW LEVEL SECURITY;
@@ -95,6 +107,17 @@ CREATE POLICY "Deny direct API access to auth_errors"
   TO public
   USING (false)
   WITH CHECK (false);
+
+DROP POLICY IF EXISTS "Allow public beta waitlist insert" ON public.beta_waitlist;
+CREATE POLICY "Allow public beta waitlist insert"
+  ON public.beta_waitlist
+  FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (
+    email IS NOT NULL
+    AND char_length(email) BETWEEN 5 AND 254
+    AND email ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$'
+  );
 
 DROP POLICY IF EXISTS "Allow authenticated read access on curricula" ON public.curricula;
 CREATE POLICY "Allow authenticated read access on curricula"
@@ -310,6 +333,9 @@ DROP EXTENSION IF EXISTS pg_graphql;
 
 REVOKE ALL ON TABLE public.auth_errors FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON SEQUENCE public.auth_errors_id_seq FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON TABLE public.beta_waitlist FROM PUBLIC, anon, authenticated;
+GRANT INSERT ON TABLE public.beta_waitlist TO anon, authenticated;
 
 REVOKE ALL ON TABLE
   public.curricula,

@@ -6,8 +6,8 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 - **Google OAuth & Onboarding**: PKCE OAuth via Supabase SSR (`@supabase/ssr`), first-time profile setup (display name, proficiency level, preferred Arabic dialect, learning goals), and `/settings` preferences management.
 - **Curricula & Syllabus Review**: Browse, search, filter, and enroll in structured curricula (`/curricula`), inspect lesson-by-lesson scores and attempts (`/curricula/[curriculumId]`), and review completed lessons.
-- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with English meanings and transliteration, Arabic audio playback (`window.speechSynthesis` + OpenAI `tts-1` fallback via `/api/tts`), multi-turn AI tutor replies (`translation`, `teaching` actions, starter prompts), and pronunciation scoring.
-- **Interactive Unauthenticated Demo (`/demo`)**: Try starter Arabic phrases, voice recording with self-playback preview, and simulated tutor feedback without signing in (`/api/demo`).
+- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with English meanings and transliteration, Arabic audio playback (`window.speechSynthesis` + OpenAI `tts-1` fallback via `/api/tts`), multi-turn AI tutor replies (`translation`, `teaching` actions, starter prompts), and Arabic-aware pronunciation scoring.
+- **Interactive Unauthenticated Demo (`/demo`) & Waitlist (`/api/waitlist`)**: Try starter Arabic phrases, voice recording with self-playback preview, and simulated tutor feedback without signing in (`/api/demo`), or join the beta waitlist from the landing page.
 - **Progress Dashboard (`/dashboard`)**: Displays streaks, recent completed lessons, and curriculum completion bars via Supabase Postgres RPCs.
 
 ## Tech Stack

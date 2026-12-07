@@ -1,29 +1,36 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Mic, ArrowRight } from 'lucide-react';
+import { Mic, ArrowRight, CheckCircle2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 const LandingPage: React.FC = () => {
-  const [isLoading, setIsLoading] = useState(true);
   const [isNavScrolled, setIsNavScrolled] = useState(false);
-  const [modalContent, setModalContent] = useState<{ title: string; body: string } | null>(null);
+  const [isBetaModalOpen, setIsBetaModalOpen] = useState(false);
+  const [waitlistName, setWaitlistName] = useState('');
+  const [waitlistEmail, setWaitlistEmail] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [submittingWaitlist, setSubmittingWaitlist] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
+  const [waitlistSuccess, setWaitlistSuccess] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1000);
-
     const handleScroll = () => {
       setIsNavScrolled(window.scrollY > 50);
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsBetaModalOpen(false);
+      }
+    };
 
     window.addEventListener('scroll', handleScroll);
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      clearTimeout(timer);
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -39,10 +46,54 @@ const LandingPage: React.FC = () => {
   };
 
   const handleJoinBeta = () => {
-    setModalContent({
-      title: 'Join the Beta!',
-      body: "A beta signup form would appear here. We'd collect your email and send you early access when available.",
-    });
+    setWaitlistError(null);
+    setWaitlistSuccess(null);
+    setIsBetaModalOpen(true);
+  };
+
+  const closeBetaModal = () => {
+    setIsBetaModalOpen(false);
+    setWaitlistError(null);
+  };
+
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistError(null);
+
+    const trimmedEmail = waitlistEmail.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setWaitlistError('Please enter a valid email address.');
+      return;
+    }
+
+    setSubmittingWaitlist(true);
+    try {
+      const res = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          name: waitlistName.trim() || undefined,
+          website: honeypot,
+        }),
+      });
+      const data = (await res.json()) as { error?: string; message?: string };
+      if (!res.ok) {
+        setWaitlistError(data.error || 'Could not join waitlist. Please try again.');
+        return;
+      }
+
+      setWaitlistSuccess(
+        data.message || "You're on the Kalima beta waitlist! We'll be in touch soon."
+      );
+      setWaitlistName('');
+      setWaitlistEmail('');
+      setHoneypot('');
+    } catch {
+      setWaitlistError('Network error while joining waitlist. Please try again.');
+    } finally {
+      setSubmittingWaitlist(false);
+    }
   };
 
   const features = [
@@ -102,17 +153,6 @@ const LandingPage: React.FC = () => {
     { value: '50+', label: 'Interactive Lessons' },
     { value: '24/7', label: 'AI Tutor Available' },
   ];
-
-  if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-gradient-to-br from-blue-600 to-purple-700 flex items-center justify-center z-50">
-        <div className="text-center text-white">
-          <div className="font-arabic text-5xl mb-4">كليمة</div>
-          <div className="text-sm opacity-80">Loading...</div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -294,32 +334,117 @@ const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Modal */}
-      {modalContent && (
+      {/* Beta Waitlist Modal */}
+      {isBetaModalOpen && (
         <div
-          onClick={() => setModalContent(null)}
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 cursor-pointer"
+          onClick={closeBetaModal}
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="modal-title"
-          aria-describedby="modal-description"
+          aria-labelledby="beta-modal-title"
+          aria-describedby="beta-modal-description"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-lg max-w-md w-full p-6 text-gray-900"
+            className="bg-white rounded-2xl max-w-md w-full p-6 text-gray-900 shadow-2xl relative"
           >
-            <h3 id="modal-title" className="text-xl font-semibold mb-4">
-              {modalContent.title}
-            </h3>
-            <p id="modal-description" className="mb-6 whitespace-pre-wrap">
-              {modalContent.body}
-            </p>
             <button
-              onClick={() => setModalContent(null)}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
+              type="button"
+              onClick={closeBetaModal}
+              aria-label="Close"
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded"
             >
-              Close
+              <X className="w-5 h-5" />
             </button>
+
+            <h3 id="beta-modal-title" className="text-xl font-bold mb-2">
+              Join the Beta!
+            </h3>
+            <p id="beta-modal-description" className="text-sm text-gray-600 mb-5">
+              Leave your email to get early access updates, new Arabic dialects, and feature drops during beta.
+            </p>
+
+            {waitlistSuccess ? (
+              <div className="space-y-4">
+                <div className="p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3 text-green-900">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0 mt-0.5" />
+                  <p className="text-sm font-medium">{waitlistSuccess}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeBetaModal}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleWaitlistSubmit} noValidate className="space-y-4">
+                {waitlistError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                    {waitlistError}
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="waitlist-name" className="block text-sm font-medium text-gray-700 mb-1">
+                    Name <span className="text-gray-400 font-normal">(optional)</span>
+                  </label>
+                  <input
+                    id="waitlist-name"
+                    type="text"
+                    value={waitlistName}
+                    onChange={(e) => setWaitlistName(e.target.value)}
+                    placeholder="Your name"
+                    maxLength={80}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="waitlist-email" className="block text-sm font-medium text-gray-700 mb-1">
+                    Email address <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="waitlist-email"
+                    type="email"
+                    value={waitlistEmail}
+                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    required
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                  />
+                </div>
+
+                <input
+                  type="text"
+                  name="website"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="sr-only"
+                />
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={closeBetaModal}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingWaitlist}
+                    className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 rounded-lg transition"
+                  >
+                    {submittingWaitlist ? 'Joining...' : 'Join Waitlist'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

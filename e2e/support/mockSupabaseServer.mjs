@@ -124,6 +124,7 @@ function createInitialState() {
     lesson_items: SEED_LESSON_ITEMS.map((item) => ({ ...item })),
     user_enrollments: [],
     user_lesson_progress: [],
+    beta_waitlist: [],
     revokedTokens: new Set(),
   };
 }
@@ -456,7 +457,42 @@ export function createMockSupabaseServer() {
           return;
         }
 
-        // Enforce authenticated RLS behavior across all app tables
+        // beta_waitlist allows write-only INSERT for anon and authenticated callers
+        if (table === 'beta_waitlist') {
+          if (req.method !== 'POST') {
+            sendJson(res, 403, { code: '42501', message: 'permission denied for table beta_waitlist' });
+            return;
+          }
+          const payload = await readJsonBody(req);
+          const entries = Array.isArray(payload) ? payload : [payload];
+          for (const entry of entries) {
+            const email = typeof entry.email === 'string' ? entry.email.trim().toLowerCase() : '';
+            if (!email || !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)) {
+              sendJson(res, 400, { code: '23514', message: 'beta_waitlist_email_format check violated' });
+              return;
+            }
+            if (rows.some((r) => r.email === email)) {
+              sendJson(res, 409, {
+                code: '23505',
+                details: 'Key (email) already exists.',
+                hint: null,
+                message: 'duplicate key value violates unique constraint "beta_waitlist_email_key"',
+              });
+              return;
+            }
+            rows.push({
+              id: crypto.randomUUID(),
+              email,
+              name: typeof entry.name === 'string' ? entry.name : null,
+              source: typeof entry.source === 'string' ? entry.source : 'landing-beta',
+              created_at: new Date().toISOString(),
+            });
+          }
+          sendJson(res, 201, []);
+          return;
+        }
+
+        // Enforce authenticated RLS behavior across all remaining app tables
         if (!auth) {
           sendJson(res, 200, []);
           return;

@@ -10,6 +10,7 @@ import {
   simulateTranscription,
   calculatePronunciationScore,
   generateFeedback,
+  buildWordCorrections,
 } from '../analysis/pronunciation';
 import { getNextLesson } from '../services/curriculumService';
 import { getDialectMeta } from '../services/profileService';
@@ -264,10 +265,7 @@ Respond in this JSON structure:
         transcribedText,
         feedback: {
           score: pronunciationScore,
-          corrections:
-            transcribedText !== expectedText
-              ? [`'${transcribedText}' -> '${expectedText}'`]
-              : [],
+          corrections: buildWordCorrections(transcribedText, expectedText),
           tips: [generateFeedback(pronunciationScore)],
         },
       };

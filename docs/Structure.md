@@ -17,7 +17,8 @@ kalima/
 │   ├── config.jsonc                # Linked Supabase CLI project configuration.
 │   └── migrations/
 │       ├── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
-│       └── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
+│       ├── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
+│       └── 20261208013000_create_beta_waitlist.sql
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
@@ -55,7 +56,8 @@ kalima/
 │   │   ├── progress/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
 │   │   ├── speech/route.ts         # API for speech processing (mock or Whisper transcription).
-│   │   └── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
+│   │   ├── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
+│   │   └── waitlist/route.ts       # Public POST endpoint saving beta waitlist signups.
 │   ├── globals.css
 │   ├── layout.tsx                  # Root layout including UserMenu.
 │   └── page.tsx                    # Root landing page.
@@ -74,8 +76,8 @@ kalima/
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
 │   │   └── openai.ts               # OpenAI client wrapper (GPT-4, Whisper, TTS) + mock mode.
 │   ├── analysis/
-│   │   ├── pronunciation.ts        # Levenshtein scoring, feedback, and mock transcription.
-│   │   └── pronunciation.test.ts   # Unit tests for pronunciation helpers.
+│   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
+│   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
 │   ├── services/
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, and getNextLesson helpers.
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.

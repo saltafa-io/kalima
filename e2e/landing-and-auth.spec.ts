@@ -1,10 +1,16 @@
 import { test, expect } from '@playwright/test';
+import { resetMockBackend } from './support/testHelpers';
 
 test.describe('Landing Page & Authentication Guards', () => {
-  test('renders landing page sections, Beta modal, and Sign In CTA', async ({ page }) => {
+  test.beforeEach(async () => {
+    await resetMockBackend();
+  });
+
+  test('renders landing page immediately, validates and saves Join Beta waitlist signups, and handles duplicates', async ({
+    page,
+  }) => {
     await page.goto('/');
 
-    // Wait past the 1-second landing splash screen
     await expect(
       page.getByRole('heading', { name: 'Speak Arabic with confidence' })
     ).toBeVisible();
@@ -18,6 +24,29 @@ test.describe('Landing Page & Authentication Guards', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Join the Beta!')).toBeVisible();
+
+    // Client-side validation rejects invalid email
+    await dialog.getByLabel(/Email address/).fill('not-an-email');
+    await dialog.getByRole('button', { name: 'Join Waitlist' }).click();
+    await expect(dialog.getByText('Please enter a valid email address.')).toBeVisible();
+
+    // Valid signup hits /api/waitlist -> Supabase beta_waitlist
+    await dialog.getByLabel(/Name/).fill('Beta Tester');
+    await dialog.getByLabel(/Email address/).fill('tester@kalima.test');
+    await dialog.getByRole('button', { name: 'Join Waitlist' }).click();
+    await expect(
+      dialog.getByText("You're on the Kalima beta waitlist! We'll be in touch soon.")
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Duplicate email is handled idempotently
+    await page.getByRole('button', { name: 'Join Beta' }).click();
+    await dialog.getByLabel(/Email address/).fill('tester@kalima.test');
+    await dialog.getByRole('button', { name: 'Join Waitlist' }).click();
+    await expect(
+      dialog.getByText("You're already on the Kalima beta waitlist!")
+    ).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(dialog).toBeHidden();
   });
