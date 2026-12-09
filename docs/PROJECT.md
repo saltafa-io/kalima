@@ -87,16 +87,16 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_3oMCEx7CsY8XqtUEx2KokDLEwfnP` from `main` @ `20a0cff`, `READY`)
-- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (no paid `OPENAI_API_KEY` set during `$0` beta).
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_2Wo5Ks5kqAMCtTEFV8VMFB2FbXtG` from `main` @ `1a9c869`, `READY`)
+- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
 ## Remaining Roadmap
 
 1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
-2. **Phase 1 — `$0` Cardless AI Core (`v0.9.25` Shipped)**: Migration `20261209180000_add_conversation_history_and_quotas.sql` applied on production Supabase and verified live on Vercel (`NEXT_PUBLIC_AI_MODE=mock`). Add free `GEMINI_API_KEY` + `GROQ_API_KEY`, `AI_DAILY_TURN_LIMIT=15`, and flip `NEXT_PUBLIC_AI_MODE=real` in `.env.local` / Vercel when ready to enable live AI. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
-3. **Phase 2 — GCC & Omani Starter Tracks**: Add `omani` dialect alongside `gulf`, hide the `10` legacy generic MSA curricula (`is_active = false`), seed starter **Visitor Survival**, **Expat Daily Life**, and **Omani** tracks with harakat/transliteration, and cache static audio in Supabase Storage.
-4. **Phase 3 — Mobile-First Web/PWA Validation**: Optimize `/curricula`, `/learn`, and navigation for mobile browsers (`390px` thumb-first UX + harakat/transliteration toggles) and validate retention with early GCC expats/visitors before paid tiers or native wrappers.
+2. **Phase 1 — `$0` Cardless AI Core (`v0.9.25` Live)**: Migration `20261209180000_add_conversation_history_and_quotas.sql` applied on production Supabase and live **Gemini + Groq** AI mode enabled on Vercel (`dpl_2Wo5Ks5kqAMCtTEFV8VMFB2FbXtG`, `NEXT_PUBLIC_AI_MODE=real`). *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
+3. **Phase 2 — GCC & Omani Starter Tracks *(Planned)***: Add `omani` dialect alongside `gulf`, fix Gulf local-time streak resets, hide the `10` legacy generic MSA curricula (`is_active = false`), seed starter **Visitor Survival**, **Everyday Omani**, **GCC Expat Daily Life**, **GCC Office & Workplace**, and **Reading GCC Signs & Menus** tracks with vocalized Harakat/transliteration/cultural notes, and add cached `lesson-audio` Storage support.
+4. **Phase 3 — Mobile-First Web/PWA Validation**: Optimize `/curricula`, `/learn`, and navigation for mobile browsers (`390px` thumb-first UX) and validate retention with early GCC expats/visitors before paid tiers or native wrappers.
 
 ## Changelog (versioned entries)
 
