@@ -80,21 +80,21 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 - Typecheck: `npx tsc --noEmit`
 - Lint: `npm run lint`
-- Unit tests: `npm test` (`lib/**/*.test.ts` covering pronunciation scoring, curriculum queries, profile/dialect service, progress persistence, AI agent, and demo responder)
+- Unit tests: `npm test` (`lib/**/*.test.ts` covering pronunciation scoring, AI providers/audio validation, curriculum queries, profile/dialect service, progress persistence, conversation persistence/quotas, AI agent, and demo responder)
 - End-to-End tests: `npm run test:e2e` (Playwright Chromium suite in `e2e/` against an isolated `.next-e2e` production build and local stateful mock Supabase server in `e2e/support/mockSupabaseServer.mjs`, using `NEXT_PUBLIC_AI_MODE=mock` and fake microphone streams)
 - Production build: `npm run build` (strict TypeScript build checks enabled in `next.config.ts`; supports `NEXT_DIST_DIR` override)
 - CI workflow: `.github/workflows/ci.yml` runs typecheck, lint, Jest unit tests, production build, and Playwright E2E tests on pushes/PRs to `main`.
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_D5MHzEW24dDD1SmVHwAQwabHBJwT` from `main` @ `48dba2e`, `READY`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_3oMCEx7CsY8XqtUEx2KokDLEwfnP` from `main` @ `20a0cff`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (no paid `OPENAI_API_KEY` set during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
 ## Remaining Roadmap
 
 1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
-2. **Phase 1 — `$0` Cardless AI Core (`v0.9.25` Built Locally)**: Migration `20261209180000_add_conversation_history_and_quotas.sql` pending push (`npx supabase db push --remote --yes`), plus adding free `GEMINI_API_KEY` + `GROQ_API_KEY` and flipping `NEXT_PUBLIC_AI_MODE=real` on Vercel when activating live AI.
+2. **Phase 1 — `$0` Cardless AI Core (`v0.9.25` Shipped)**: Migration `20261209180000_add_conversation_history_and_quotas.sql` applied on production Supabase and verified live on Vercel (`NEXT_PUBLIC_AI_MODE=mock`). Add free `GEMINI_API_KEY` + `GROQ_API_KEY`, `AI_DAILY_TURN_LIMIT=15`, and flip `NEXT_PUBLIC_AI_MODE=real` in `.env.local` / Vercel when ready to enable live AI. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
 3. **Phase 2 — GCC & Omani Starter Tracks**: Add `omani` dialect alongside `gulf`, hide the `10` legacy generic MSA curricula (`is_active = false`), seed starter **Visitor Survival**, **Expat Daily Life**, and **Omani** tracks with harakat/transliteration, and cache static audio in Supabase Storage.
 4. **Phase 3 — Mobile-First Web/PWA Validation**: Optimize `/curricula`, `/learn`, and navigation for mobile browsers (`390px` thumb-first UX + harakat/transliteration toggles) and validate retention with early GCC expats/visitors before paid tiers or native wrappers.
 
@@ -103,6 +103,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - 2026-12-09 v0.9.25 — Feat(phase-1): Add $0 Gemini Flash & Groq STT providers, conversation persistence, and daily quotas
   - Files changed: `supabase/migrations/20261209180000_add_conversation_history_and_quotas.sql` (new), `Consolidated SQL Scripts.txt`, `types/agent.d.ts`, `lib/ai/audio.ts` (new), `lib/ai/providers.ts` (new), `lib/ai/providers.test.ts` (new), `lib/ai/openai.ts`, `lib/ai/agent.ts`, `lib/ai/agent.test.ts`, `lib/services/conversationService.ts` (new), `lib/services/conversationService.test.ts` (new), `app/api/agent/route.ts`, `app/learn/page.tsx`, `app/learn/LearnClient.tsx`, `e2e/support/mockSupabaseServer.mjs`, `e2e/curricula-and-learn.spec.ts`, `.env.example`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Replace OpenAI-only live requirements with cardless $0 Google Gemini Flash (structured JSON with `thinkingBudget: 0`) and Groq `whisper-large-v3-turbo` STT (with normalized WebM/MP4/AAC container handling for Chrome & iOS Safari), eliminate the redundant second LLM pronunciation call per turn, persist `/learn` dialogue turns per lesson/phrase across page reloads (`Clear Chat` supported via `DELETE /api/agent`), and enforce atomic per-user daily quotas via Postgres `consume_ai_quota` before external API calls.
+  - Notes: Migration pushed to production Supabase (`npx supabase db push --remote --yes`), verified with `get_advisors` (0 performance warnings; security shows pre-existing Auth advisories plus monotonic `consume_ai_quota` `0029` notice), verified locally (`tsc --noEmit`, ESLint, `8/8` Jest suites / `51/51` tests, `next build`, `9/9` Playwright Chromium E2E tests), and pushed to `main` (`20a0cff`) with Vercel production deployment `dpl_3oMCEx7CsY8XqtUEx2KokDLEwfnP` (`READY`).
 - 2026-12-09 v0.9.24 — Chore(phase-0): Clean legacy dependencies, retired AI model ID, unauthenticated speech route, CSS/TS config, and honest GCC beta landing copy
   - Files changed: `app/api/speech/route.ts` (removed), `tailwind.config.js` (removed), `package.json`, `package-lock.json`, `app/auth/AuthClient.tsx`, `lib/ai/openai.ts`, `app/layout.tsx`, `app/globals.css`, `tsconfig.json`, `components/landing-page.tsx`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Remove the unused unauthenticated `/api/speech` endpoint, drop `@supabase/auth-ui-react` (which bundled duplicate React 18 under React 19) and `@humanwhocodes/retry`, replace the retired `gpt-4-1106-preview` model ID and unused `analyzePromptStructure`, load `Noto Sans Arabic` via `next/font/google`, remove Tailwind v3 config and global CSS transition wildcards, bump TS target to `ES2022`, and align landing page copy with the GCC (Gulf & Omani) early beta focus without unverified metrics or placeholder testimonials.
