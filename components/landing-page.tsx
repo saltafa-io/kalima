@@ -1,60 +1,156 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Mic, ArrowRight, CheckCircle2, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Compass,
+  Eye,
+  EyeOff,
+  Globe,
+  MapPin,
+  Mic,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
+import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 
-const LandingPage: React.FC = () => {
-  const [isNavScrolled, setIsNavScrolled] = useState(false);
-  const [isBetaModalOpen, setIsBetaModalOpen] = useState(false);
-  const [waitlistName, setWaitlistName] = useState('');
+interface ShowcasePhrase {
+  id: string;
+  tag: string;
+  situation: string;
+  dialectLabel: string;
+  speechLang: string;
+  arabic: string;
+  arabicVocalized: string;
+  transliteration: string;
+  english: string;
+  culturalNote: string;
+}
+
+const LANDING_PHRASES: ShowcasePhrase[] = [
+  {
+    id: 'taxi',
+    tag: 'Visitor · Taxi',
+    situation: 'Guiding your Careem or taxi driver',
+    dialectLabel: 'Gulf Shared',
+    speechLang: 'ar-AE',
+    arabic: 'سيدة، بعدين يمين ووقف هنا.',
+    arabicVocalized: 'سِيدَة، بَعْدِين يَمِين وَوَقِّفْ هِنَا.',
+    transliteration: 'Sayda, ba‘dayn yameen wa waqqif hina.',
+    english: 'Straight ahead, then right and stop here.',
+    culturalNote: '"Sayda" (straight) and "waqqif hina" (stop here) are the fastest words you will use daily across UAE, Qatar, Kuwait, Bahrain, and Oman.',
+  },
+  {
+    id: 'omani',
+    tag: 'Oman · Souq',
+    situation: 'Warm Muscat greeting & friendly chat',
+    dialectLabel: 'Omani',
+    speechLang: 'ar-OM',
+    arabic: 'هلا والله، مو أخبارك؟ واجد زين.',
+    arabicVocalized: 'هَلَا وَاللَّه، مُو أَخْبَارَك؟ وَاجِدْ زَيْن.',
+    transliteration: 'Hala wallah, mo akhbarak? Wajid zayn.',
+    english: 'Hey there, how are things? Very good.',
+    culturalNote: 'Omani Arabic pairs distinctive calm warmth with words like "mo akhbarak" (how are things?) and "wajid" (very / a lot).',
+  },
+  {
+    id: 'building',
+    tag: 'Expat · Home',
+    situation: 'Talking to reception or a delivery rider',
+    dialectLabel: 'Gulf',
+    speechLang: 'ar-AE',
+    arabic: 'خليه عند الاستقبال، يعطيك العافية.',
+    arabicVocalized: 'خَلِّيهْ عِنْد الاِسْتِقْبَال، يَعْطِيكْ الْعَافِيَة.',
+    transliteration: 'Khallih ‘ind al-istiqbal, ya‘tik al-afiyah.',
+    english: 'Leave it at reception, thank you for your help.',
+    culturalNote: '"Ya‘tik al-afiyah" shows warm appreciation for concierge staff, drivers, and technicians.',
+  },
+  {
+    id: 'office',
+    tag: 'Office · Team',
+    situation: 'Morning check-in with GCC colleagues',
+    dialectLabel: 'Workplace',
+    speechLang: 'ar-AE',
+    arabic: 'صباح النور، تفضل قهوة قبل الاجتماع؟',
+    arabicVocalized: 'صَبَاح النُّور، تَفَضَّلْ قَهْوَة قَبْل الاِجْتِمَاع؟',
+    transliteration: 'Sabah an-nur, tfaḍḍal qahwa qabl al-ijtima‘?',
+    english: 'Good morning, would you like coffee before the meeting?',
+    culturalNote: 'Gulf office culture values hospitality first — a quick Arabic greeting sets the tone before English slides start.',
+  },
+];
+
+const STARTER_TRACKS = [
+  {
+    title: 'GCC Visitor Survival',
+    tag: 'Visitor · 7-Day Pack',
+    desc: 'Airport arrival, taxis, ordering karak, polite replies, and directions.',
+    Icon: Compass,
+  },
+  {
+    title: 'Everyday Omani Arabic',
+    tag: 'Oman · Muscat',
+    desc: 'Warm greetings, essential Omani vocabulary (wajid, baghayt, hayn), and Muttrah Souq phrases.',
+    Icon: MapPin,
+  },
+  {
+    title: 'GCC Expat Daily Life',
+    tag: 'Expat · Settlement',
+    desc: 'Building security, AC maintenance, clinic appointments, and pharmacy essentials.',
+    Icon: Globe,
+  },
+  {
+    title: 'GCC Office & Workplace',
+    tag: 'Workplace · Teams',
+    desc: 'Morning hospitality, meetings, deadlines, emails, and courteous client check-ins.',
+    Icon: Building2,
+  },
+  {
+    title: 'Reading GCC Signs & Menus',
+    tag: 'MSA Bridge · Reading',
+    desc: 'Airport gates, exits, receipts, VAT lines, and store open/closed signs.',
+    Icon: Sparkles,
+  },
+];
+
+export default function LandingPage() {
+  const [selectedPhraseId, setSelectedPhraseId] = useState<string>(LANDING_PHRASES[0].id);
+  const [showHarakat, setShowHarakat] = useState<boolean>(true);
+  const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
-  const [honeypot, setHoneypot] = useState('');
-  const [submittingWaitlist, setSubmittingWaitlist] = useState(false);
+  const [waitlistName, setWaitlistName] = useState('');
+  const [honeypotWebsite, setHoneypotWebsite] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [waitlistSuccess, setWaitlistSuccess] = useState<string | null>(null);
-  const router = useRouter();
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsNavScrolled(window.scrollY > 50);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsBetaModalOpen(false);
-      }
-    };
+  const activePhrase =
+    LANDING_PHRASES.find((p) => p.id === selectedPhraseId) || LANDING_PHRASES[0];
 
-    window.addEventListener('scroll', handleScroll);
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
-  const scrollToSection = (sectionId: string) => {
-    const element = document.getElementById(sectionId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
-  const handleDemo = () => {
-    router.push('/demo');
-  };
-
-  const handleJoinBeta = () => {
+  const openModal = () => {
     setWaitlistError(null);
     setWaitlistSuccess(null);
-    setIsBetaModalOpen(true);
+    setShowWaitlistModal(true);
   };
 
-  const closeBetaModal = () => {
-    setIsBetaModalOpen(false);
+  const closeModal = () => {
+    setShowWaitlistModal(false);
     setWaitlistError(null);
   };
+
+  useEffect(() => {
+    if (!showWaitlistModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowWaitlistModal(false);
+        setWaitlistError(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [showWaitlistModal]);
 
   const handleWaitlistSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,370 +162,459 @@ const LandingPage: React.FC = () => {
       return;
     }
 
-    setSubmittingWaitlist(true);
+    setSubmitting(true);
     try {
       const res = await fetch('/api/waitlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: trimmedEmail,
-          name: waitlistName.trim() || undefined,
-          website: honeypot,
+          name: waitlistName.trim(),
+          source: 'landing-beta',
+          website: honeypotWebsite,
         }),
       });
-      const data = (await res.json()) as { error?: string; message?: string };
+
+      const data = await res.json();
       if (!res.ok) {
-        setWaitlistError(data.error || 'Could not join waitlist. Please try again.');
+        setWaitlistError(data?.error || 'Could not save your signup right now. Please try again.');
         return;
       }
 
       setWaitlistSuccess(
-        data.message || "You're on the Kalima beta waitlist! We'll be in touch soon."
+        data?.message || "You're on the Kalima beta waitlist! We'll be in touch soon."
       );
-      setWaitlistName('');
       setWaitlistEmail('');
-      setHoneypot('');
+      setWaitlistName('');
     } catch {
-      setWaitlistError('Network error while joining waitlist. Please try again.');
+      setWaitlistError('Network error while saving your signup. Please try again.');
     } finally {
-      setSubmittingWaitlist(false);
+      setSubmitting(false);
     }
   };
 
-  const features = [
-    {
-      icon: '🌴',
-      title: 'Built for GCC Daily Life',
-      description: 'Focused on practical Gulf (Khaleeji) and Omani spoken Arabic for ordering coffee, riding taxis, navigating souqs, and everyday work conversations.',
-    },
-    {
-      icon: '🗣️',
-      title: 'Speak From Day One',
-      description: 'Short, phone-friendly voice and text drills designed to get you speaking real phrases right away instead of memorizing textbook grammar tables.',
-    },
-    {
-      icon: '🎧',
-      title: 'Listen & Shadow Naturally',
-      description: 'Hear every Arabic phrase clearly alongside transliteration and English meaning so you can practice anywhere on your phone.',
-    },
-    {
-      icon: '🇴🇲',
-      title: 'Gulf & Omani Context',
-      description: 'Tailored to real conversations across the UAE, Saudi Arabia, Oman, Qatar, Kuwait, and Bahrain — not just formal newsroom Arabic.',
-    },
-    {
-      icon: '📱',
-      title: 'Mobile-First Web Beta',
-      description: 'Open on iPhone Safari or Android Chrome with zero app-store install friction — save your progress across devices.',
-    },
-    {
-      icon: '🧭',
-      title: 'Gentle Guided Feedback',
-      description: 'See word-by-word comparison against target phrases and follow clear conversational hints to build confidence step by step.',
-    },
-  ];
-
-  const gccTracks = [
-    {
-      badge: 'Visitor Survival',
-      title: '7-Day Essentials',
-      description: 'Airport greetings, Careem & taxi directions, ordering karak/coffee, souq prices, and polite cultural replies.',
-    },
-    {
-      badge: 'Expat Daily Life',
-      title: 'Living & Working in the GCC',
-      description: 'Building security, deliveries, clinic visits, office small talk, and majlis hospitality etiquette.',
-    },
-    {
-      badge: 'Omani Track',
-      title: 'Everyday Omani Expressions',
-      description: 'Local greetings, polite phrases, and everyday spoken vocabulary used across Muscat and Oman.',
-    },
-  ];
-
   return (
-    <div className="min-h-screen bg-white">
-      {/* Navigation */}
-      <nav
-        className={`fixed top-0 w-full z-40 transition-all duration-300 ${
-          isNavScrolled ? 'bg-white/95 backdrop-blur-md shadow-lg' : 'bg-transparent'
-        }`}
-      >
-        <div className="container mx-auto px-4">
-          <div className="flex justify-between items-center h-16">
-            <div
-              className={`font-arabic text-xl font-bold transition-colors ${
-                isNavScrolled ? 'text-blue-600' : 'text-white'
-              }`}
-            >
-              كليمة Kalima
-            </div>
-            <div className="hidden md:flex space-x-8 md:pr-32">
-              {['Features', 'Demo', 'Pricing', 'Contact'].map((item) => (
-                <button
-                  key={item}
-                  onClick={() => scrollToSection(item.toLowerCase())}
-                  className={`font-medium transition-colors hover:text-blue-600 ${
-                    isNavScrolled ? 'text-gray-700' : 'text-white'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </nav>
-
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] pb-16">
       {/* Hero Section */}
-      <section className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 flex items-center justify-center relative overflow-hidden">
-        <div className="absolute top-20 left-10 text-white/10 text-6xl font-arabic animate-bounce">مرحبا</div>
-        <div className="absolute top-60 right-10 text-white/10 text-6xl font-arabic animate-bounce delay-1000">شكرا</div>
-        <div className="absolute bottom-20 left-20 text-white/10 text-6xl font-arabic animate-bounce delay-2000">أهلا</div>
-        <div className="text-center text-white px-4">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-white/15 border border-white/25 mb-5">
-            Early Beta • Gulf &amp; Omani Focus
-          </span>
-          <h1 className="text-4xl md:text-6xl font-bold mb-6">Speak Arabic with confidence</h1>
-          <div className="font-arabic text-2xl md:text-4xl mb-6 opacity-95" dir="rtl">
-            تكلّم بالعربية بثقة — للعرب المقيمين والزائرين في الخليج وعُمان
-          </div>
-          <p className="text-lg md:text-xl mb-8 max-w-2xl mx-auto opacity-90">
-            Mobile-first spoken Arabic practice built for GCC expats and visitors — start with real Gulf (Khaleeji) and Omani everyday phrases, listen clearly, and role-play common daily situations.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => router.push('/demo')}
-              className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all hover:scale-105 hover:shadow-xl flex items-center justify-center"
-            >
-              Try the AI Agent
-              <ArrowRight className="ml-2 w-5 h-5" />
-            </button>
-            <button
-              onClick={() => router.push('/auth')}
-              className="bg-white/20 hover:bg-white/30 text-white px-8 py-4 rounded-full font-semibold text-lg transition-all hover:scale-105 backdrop-blur-sm border border-white/30"
-            >
-              Start Learning
-            </button>
-          </div>
-        </div>
-      </section>
+      <section
+        className="border-b border-[var(--border-default)]"
+        style={{ background: 'var(--hero-surface)' }}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            {/* Left Headline Column */}
+            <div className="lg:col-span-6 space-y-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>GCC Early Beta · Gulf, Omani &amp; Workplace</span>
+              </div>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 bg-gradient-to-b from-gray-50 to-white">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Features</h2>
-            <p className="max-w-xl mx-auto text-gray-600">
-                Explore the key features that make Kalima a conversational, voice-first Arabic learning platform.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-12 max-w-6xl mx-auto">
-              {features.map(({ icon, title, description }) => (
-                <div key={title} className="bg-white rounded-lg shadow-lg p-8 text-center hover:shadow-2xl transition-shadow">
-                  <div className="text-5xl mb-6">{icon}</div>
-                  <h3 className="text-xl font-semibold mb-3">{title}</h3>
-                  <p className="text-gray-600">{description}</p>
-                </div>
-              ))}
-          </div>
-        </div>
-      </section>
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--ink-primary)] text-balance leading-[1.12]">
+                Speak Arabic with confidence
+              </h1>
 
-      {/* Demo Section */}
-      <section id="demo" className="py-20 bg-white">
-        <div className="container mx-auto px-4 text-center max-w-3xl">
-          <h2 className="text-3xl font-bold mb-6">Try a Demo</h2>
-          <p className="mb-6 text-gray-700">
-            Click the button below to simulate recording your voice and getting instant AI feedback.
-          </p>
-          <button
-            onClick={handleDemo}
-            className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-full font-semibold transition"
-          >
-            <Mic className="mr-2 w-6 h-6" />
-            Record & Analyze
-          </button>
-        </div>
-      </section>
+              <p className="text-base sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl">
+                Built for expats and visitors in the UAE, Oman, Saudi Arabia, Qatar, Kuwait, and Bahrain. Practice real taxi, café, clinic, and office Gulf Arabic in minutes a day.
+              </p>
 
-      {/* GCC Focus Section */}
-      <section className="py-20 bg-gray-50">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-gray-900 mb-3">Designed for Expats &amp; Visitors in the GCC</h2>
-            <p className="text-gray-600 max-w-2xl mx-auto">
-              Currently in early beta as we roll out Gulf (Khaleeji) and Omani spoken packs alongside mobile-friendly practice.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {gccTracks.map(({ badge, title, description }) => (
-              <div key={title} className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
-                <span className="inline-block px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 mb-3">
-                  {badge}
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
+                <Link
+                  href="/demo"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold shadow-sm transition-colors touch-manipulation"
+                >
+                  <Mic className="w-4 h-4" aria-hidden="true" />
+                  <span>Try Live Voice Demo</span>
+                </Link>
+
+                <Link
+                  href="/auth"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold transition-colors touch-manipulation"
+                >
+                  <span>Start Free with Google</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={openModal}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[var(--accent-secondary-soft)] hover:opacity-90 text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold transition-opacity touch-manipulation"
+                >
+                  Join Beta
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  No card required
                 </span>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
-                <p className="text-sm text-gray-600">{description}</p>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  Gulf &amp; Omani dialects
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+                  Mobile-first voice practice
+                </span>
+              </div>
+            </div>
+
+            {/* Right Interactive 30-Second Phrase Deck */}
+            <div className="lg:col-span-6">
+              <div className="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-[var(--ink-primary)]">
+                      Try a Demo Phrase Right Now
+                    </h2>
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      Tap a situation, toggle vowels, and hear how locals actually say it
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowHarakat((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
+                  >
+                    {showHarakat ? (
+                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{showHarakat ? 'Hide Harakat' : 'Show Harakat'}</span>
+                  </button>
+                </div>
+
+                {/* Situation Switcher */}
+                <div className="flex flex-wrap gap-2">
+                  {LANDING_PHRASES.map((phrase) => {
+                    const isSelected = phrase.id === activePhrase.id;
+                    return (
+                      <button
+                        key={phrase.id}
+                        type="button"
+                        onClick={() => setSelectedPhraseId(phrase.id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                          isSelected
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {phrase.tag}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Phrase Display Surface */}
+                <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-default)] p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--ink-muted)] font-medium">
+                      {activePhrase.situation}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold">
+                      {activePhrase.dialectLabel}
+                    </span>
+                  </div>
+
+                  <p
+                    className="text-2xl sm:text-3xl font-arabic font-semibold text-[var(--ink-primary)] text-right leading-relaxed py-1"
+                    dir="rtl"
+                  >
+                    {showHarakat ? activePhrase.arabicVocalized : activePhrase.arabic}
+                  </p>
+
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                      {activePhrase.english}
+                    </p>
+                    <p className="text-xs italic text-[var(--ink-muted)]">
+                      {activePhrase.transliteration}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)]">
+                    <ArabicSpeakButton
+                      text={activePhrase.arabicVocalized}
+                      lang={activePhrase.speechLang}
+                      label="Listen"
+                      disableServerFallback
+                    />
+                    <Link
+                      href="/demo"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                    >
+                      <span>Practice speaking in Voice Lab</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-3.5 py-2.5 text-xs text-[var(--accent-secondary-ink)] leading-relaxed">
+                  <span className="font-semibold">Local tip:</span> {activePhrase.culturalNote}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content Sections */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-16 pt-12 sm:pt-16">
+        {/* GCC Curated Tracks */}
+        <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1.5">
+              <h2 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] text-balance">
+                Designed for Expats &amp; Visitors in the GCC
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--ink-secondary)] max-w-2xl">
+                Five focused starter tracks replacing textbook drills with practical Gulf, Omani, and office conversations.
+              </p>
+            </div>
+            <Link
+              href="/auth"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline shrink-0"
+            >
+              <span>Unlock all 5 tracks</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {STARTER_TRACKS.map(({ title, tag, desc, Icon }) => (
+              <div
+                key={title}
+                className="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-3"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]">
+                      <Icon className="w-5 h-5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]">
+                      {tag}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-[var(--ink-primary)]">{title}</h3>
+                  <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{desc}</p>
+                </div>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Pricing Section */}
-      <section id="pricing" className="py-20 bg-white">
-        <div className="container mx-auto px-4 max-w-3xl text-center">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 mb-3">
-            Beta Access
-          </span>
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Free during Beta</h2>
-          <p className="text-gray-600 mb-8 max-w-xl mx-auto">
-            Try guided Arabic phrase practice, interactive voice/text roleplay, and streak tracking on mobile or desktop at no cost while we validate the GCC &amp; Omani beta.
+        {/* Features Grid */}
+        <section className="space-y-6">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
+              Features
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--ink-secondary)]">
+              Everything tuned for one-handed phone practice before meetings, errands, or flights.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="surface-card rounded-2xl p-6 space-y-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)] flex items-center justify-center">
+                <Volume2 className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--ink-primary)]">Gulf &amp; Omani Voice AI</h3>
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Practice natural spoken replies calibrated to UAE, Saudi, Qatar, Kuwait, Bahrain, or Muscat Omani Arabic.
+              </p>
+            </div>
+
+            <div className="surface-card rounded-2xl p-6 space-y-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] flex items-center justify-center">
+                <Mic className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--ink-primary)]">Pronunciation Feedback</h3>
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Record short Arabic phrases cleanly in Safari or Chrome and get immediate transcript comparison and gentle tips.
+              </p>
+            </div>
+
+            <div className="surface-card rounded-2xl p-6 space-y-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] text-[var(--ink-primary)] flex items-center justify-center">
+                <Sparkles className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--ink-primary)]">Harakat &amp; Cultural Notes</h3>
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                Toggle beginner vowel marks anytime and learn when locals actually say each phrase in real life.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Try a Demo Banner */}
+        <section className="surface-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              No Sign-Up Needed
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
+              Try a Demo
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--ink-secondary)]">
+              Jump into our interactive Pocket Voice Lab with greetings, Omani check-ins, coffee orders, and GCC office scenarios.
+            </p>
+          </div>
+          <Link
+            href="/demo"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors shrink-0 touch-manipulation"
+          >
+            <span>Open Interactive Demo</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </section>
+
+        {/* Free During Beta / Early Access CTA */}
+        <section className="surface-card rounded-3xl p-6 sm:p-10 text-center space-y-4">
+          <h2 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
+            Free during Beta
+          </h2>
+          <p className="text-sm sm:text-base text-[var(--ink-secondary)] max-w-2xl mx-auto">
+            Sign in with Google for 15 daily AI conversation turns, saved lesson chats, and GCC timezone streaks — or join our beta waitlist for upcoming offline audio packs.
           </p>
-          <div className="bg-white rounded-2xl shadow-md border border-gray-200 p-8 max-w-md mx-auto">
-            <div className="text-4xl font-bold text-blue-600 mb-2">$0</div>
-            <p className="text-sm text-gray-500 mb-6">Free during early beta (no card required)</p>
-            <ul className="text-sm text-gray-700 space-y-2.5 text-left mb-6">
-              <li>• Structured Arabic starter lessons and phrase audio playback</li>
-              <li>• Voice &amp; text conversation practice with gentle hints</li>
-              <li>• Expanding Gulf (Khaleeji) &amp; Omani GCC focus</li>
-              <li>• Lesson completion scores and activity tracking</li>
-            </ul>
-            <button
-              onClick={() => router.push('/auth')}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-full transition"
+          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+            <Link
+              href="/auth"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors"
             >
               Start Learning Free
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Contact Section */}
-      <section id="contact" className="py-16 bg-gradient-to-br from-blue-600 to-purple-700 text-white text-center">
-        <div className="container mx-auto px-4 max-w-xl">
-          <h2 className="text-3xl font-bold mb-6">Stay Updated</h2>
-          <p className="mb-6 opacity-90">
-            Join our mailing list to get the latest updates about Kalima’s launch and new features.
-          </p>
-          <button
-            onClick={handleJoinBeta}
-            className="bg-white text-blue-700 font-semibold px-8 py-3 rounded-full hover:bg-gray-100 transition"
-          >
-            Join Beta
-          </button>
-        </div>
-      </section>
-
-      {/* Beta Waitlist Modal */}
-      {isBetaModalOpen && (
-        <div
-          onClick={closeBetaModal}
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="beta-modal-title"
-          aria-describedby="beta-modal-description"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl max-w-md w-full p-6 text-gray-900 shadow-2xl relative"
-          >
+            </Link>
             <button
               type="button"
-              onClick={closeBetaModal}
-              aria-label="Close"
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded"
+              onClick={openModal}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--bg-subtle)] hover:border-[var(--border-strong)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold transition-colors"
             >
-              <X className="w-5 h-5" />
+              Join Beta
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Beta Waitlist Modal */}
+      {showWaitlistModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overscroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="beta-waitlist-title"
+        >
+          <div className="surface-card rounded-3xl max-w-md w-full p-6 sm:p-7 relative text-[var(--ink-primary)]">
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close"
+              className="absolute top-4 right-4 p-2 rounded-full text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <h3 id="beta-modal-title" className="text-xl font-bold mb-2">
+            <h3 id="beta-waitlist-title" className="text-2xl font-bold mb-2">
               Join the Beta!
             </h3>
-            <p id="beta-modal-description" className="text-sm text-gray-600 mb-5">
-              Leave your email to get early access updates, new Arabic dialects, and feature drops during beta.
+            <p className="text-sm text-[var(--ink-secondary)] mb-5">
+              We&apos;re adding new GCC &amp; Omani audio packs weekly. Leave your email for early updates or sign in now with Google.
             </p>
 
             {waitlistSuccess ? (
               <div className="space-y-4">
-                <div className="p-4 bg-green-50 border border-green-200 rounded-xl flex items-start gap-3 text-green-900">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0 mt-0.5" />
-                  <p className="text-sm font-medium">{waitlistSuccess}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeBetaModal}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition"
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-4 bg-[var(--success-soft)] border border-[var(--success-border)] rounded-xl text-[var(--success-ink)] text-sm font-medium"
                 >
-                  Done
-                </button>
+                  {waitlistSuccess}
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="flex-1 py-2.5 px-4 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors"
+                  >
+                    Done
+                  </button>
+                  <Link
+                    href="/auth"
+                    className="flex-1 py-2.5 px-4 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-default)] text-center text-[var(--ink-primary)] font-semibold hover:opacity-90 transition-opacity"
+                  >
+                    Sign In Now
+                  </Link>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleWaitlistSubmit} noValidate className="space-y-4">
-                {waitlistError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                    {waitlistError}
-                  </div>
-                )}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="waitlist-website">Website</label>
+                  <input
+                    id="waitlist-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypotWebsite}
+                    onChange={(e) => setHoneypotWebsite(e.target.value)}
+                  />
+                </div>
 
                 <div>
-                  <label htmlFor="waitlist-name" className="block text-sm font-medium text-gray-700 mb-1">
-                    Name <span className="text-gray-400 font-normal">(optional)</span>
+                  <label
+                    htmlFor="waitlist-name"
+                    className="block text-sm font-semibold text-[var(--ink-secondary)] mb-1"
+                  >
+                    Name (optional)
                   </label>
                   <input
                     id="waitlist-name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
                     value={waitlistName}
                     onChange={(e) => setWaitlistName(e.target.value)}
-                    placeholder="Your name"
-                    maxLength={80}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                    placeholder="Your name…"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="waitlist-email" className="block text-sm font-medium text-gray-700 mb-1">
-                    Email address <span className="text-red-500">*</span>
+                  <label
+                    htmlFor="waitlist-email"
+                    className="block text-sm font-semibold text-[var(--ink-secondary)] mb-1"
+                  >
+                    Email address
                   </label>
                   <input
                     id="waitlist-email"
+                    name="email"
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    spellCheck={false}
+                    required
                     value={waitlistEmail}
                     onChange={(e) => setWaitlistEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                    placeholder="you@example.com…"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
                   />
                 </div>
 
-                <input
-                  type="text"
-                  name="website"
-                  value={honeypot}
-                  onChange={(e) => setHoneypot(e.target.value)}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="sr-only"
-                />
+                {waitlistError && (
+                  <p role="alert" className="text-sm text-[var(--danger-ink)]">
+                    {waitlistError}
+                  </p>
+                )}
 
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={closeBetaModal}
-                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingWaitlist}
-                    className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 rounded-lg transition"
-                  >
-                    {submittingWaitlist ? 'Joining...' : 'Join Waitlist'}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 px-4 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 text-[var(--accent-primary-ink)] font-semibold transition-colors"
+                >
+                  {submitting ? 'Saving…' : 'Join Waitlist'}
+                </button>
               </form>
             )}
           </div>
@@ -437,6 +622,4 @@ const LandingPage: React.FC = () => {
       )}
     </div>
   );
-};
-
-export default LandingPage;
+}

@@ -19,8 +19,18 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await signInAs(page, 'e2e-onboarded-user', '/curricula');
     await expect(page).toHaveURL(/\/curricula$/);
 
+    // Hidden legacy tracks stay excluded while active tracks including Omani appear
+    await expect(page.getByText('Hidden Legacy MSA Track')).toHaveCount(0);
+    await expect(page.getByText('Everyday Omani Arabic')).toBeVisible();
+
+    // Test Focus chip filtering for Omani track then reset to All Tracks
+    await page.getByRole('button', { name: 'Omani', exact: true }).click();
+    await expect(page.getByText('Everyday Omani Arabic')).toBeVisible();
+    await expect(page.getByText('Everyday Arabic Basics')).toHaveCount(0);
+    await page.getByRole('button', { name: 'All Tracks', exact: true }).click();
+
     // Search & filter curricula
-    await page.getByRole('button', { name: 'Beginner' }).click();
+    await page.getByRole('button', { name: 'Beginner', exact: true }).click();
     await page.getByPlaceholder('Search by name or description...').fill('Everyday Arabic');
     await expect(page.getByText('Everyday Arabic Basics')).toBeVisible();
     await expect(page.getByText('Levantine Cafe Conversation')).toHaveCount(0);
@@ -34,9 +44,16 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await page.getByRole('button', { name: 'Enroll & Start Learning' }).click();
     await expect(page).toHaveURL(/\/learn\?lessonId=.*&enrollmentId=/);
 
-    // Verify lesson header, phrase toggles, and TTS button
+    // Verify lesson header, Harakat toggle, cultural note, and TTS button
     await expect(page.getByRole('heading', { name: 'Greetings & Introductions' })).toBeVisible();
     await expect(page.getByText('Phrase 1 of 2')).toBeVisible();
+    await expect(page.getByText('مَرْحَبًا')).toBeVisible();
+    await expect(page.getByText('Warm, friendly welcome used across the GCC.')).toBeVisible();
+    await page.getByRole('button', { name: 'Hide Harakat' }).click();
+    await expect(page.getByText('مرحبا')).toBeVisible();
+    await page.getByRole('button', { name: 'Show Harakat' }).click();
+    await expect(page.getByText('مَرْحَبًا')).toBeVisible();
+
     await expect(page.getByText('Hello')).toBeVisible();
     await expect(page.getByText('Marhaban')).toBeVisible();
 
@@ -47,7 +64,7 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
 
     await page.getByRole('button', { name: /Listen/i }).first().click();
     const spoken = await getSpokenTexts(page);
-    expect(spoken.some((entry) => entry.text.includes('مرحبا'))).toBe(true);
+    expect(spoken.some((entry) => entry.text.includes('مَرْحَبًا') || entry.text.includes('مرحبا'))).toBe(true);
 
     // Advance to final phrase and verify completion stays disabled prior to practice
     await page.getByRole('button', { name: 'Next Phrase' }).click();

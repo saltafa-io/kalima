@@ -520,3 +520,27 @@ GRANT SELECT, INSERT, DELETE ON TABLE public.conversation_turns TO authenticated
 GRANT SELECT ON TABLE public.daily_usage_quotas TO authenticated;
 REVOKE ALL ON FUNCTION public.consume_ai_quota(boolean, integer, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.consume_ai_quota(boolean, integer, integer) TO authenticated, service_role;
+
+-- 10. GCC & Omani Starter Tracks, Timezone Streaks, Harakat & lesson-audio Bucket
+-- Full additive DDL & idempotent 5-track / 14-lesson / 56-phrase seed live in:
+--   supabase/migrations/20261210000000_add_omani_gcc_tracks_and_audio.sql
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS track text NOT NULL DEFAULT 'expat',
+  ADD COLUMN IF NOT EXISTS gcc_country text NOT NULL DEFAULT 'AE',
+  ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Asia/Dubai';
+
+ALTER TABLE public.profiles
+  ALTER COLUMN dialect SET DEFAULT 'gulf';
+
+ALTER TABLE public.curricula
+  ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS dialect_scope text NOT NULL DEFAULT 'gulf',
+  ADD COLUMN IF NOT EXISTS audience_track text NOT NULL DEFAULT 'both',
+  ADD COLUMN IF NOT EXISTS slug text,
+  ADD COLUMN IF NOT EXISTS order_index integer NOT NULL DEFAULT 100;
+
+ALTER TABLE public.lesson_items
+  ADD COLUMN IF NOT EXISTS content_arabic_vocalized text,
+  ADD COLUMN IF NOT EXISTS dialect text NOT NULL DEFAULT 'gulf',
+  ADD COLUMN IF NOT EXISTS audio_url text,
+  ADD COLUMN IF NOT EXISTS cultural_note text;

@@ -7,7 +7,7 @@ import { DEMO_SCENARIOS, type DemoScenario } from '@/lib/ai/demoResponder';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
-import { ArrowRight, Mic, Send, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Mic, Send, Sparkles, X } from 'lucide-react';
 
 type DemoTurn = {
   user: { text: string; hasAudio: boolean };
@@ -15,15 +15,16 @@ type DemoTurn = {
 };
 
 const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
-  explain: 'bg-blue-100 text-blue-800',
-  correct: 'bg-amber-100 text-amber-800',
-  encourage: 'bg-green-100 text-green-800',
-  challenge: 'bg-purple-100 text-purple-800',
-  suggest: 'bg-indigo-100 text-indigo-800',
+  explain: 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]',
+  correct: 'bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-border)]',
+  encourage: 'bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)]',
+  challenge: 'bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)]',
+  suggest: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]',
 };
 
 export default function DemoPage() {
   const [selectedScenario, setSelectedScenario] = useState<DemoScenario>(DEMO_SCENARIOS[0]);
+  const [showHarakat, setShowHarakat] = useState<boolean>(true);
   const [inputText, setInputText] = useState('');
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
   const [loading, setLoading] = useState(false);
@@ -89,21 +90,37 @@ export default function DemoPage() {
   const replySuggestions = latestTurn?.agent.nextPrompts || [];
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 py-8 px-4">
-      <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-xl p-6 sm:p-8">
-        <div className="mb-6">
-          <span className="inline-block text-xs font-semibold uppercase tracking-wide text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full mb-2">
-            Interactive Demo (Simulated Backend)
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Try the Arabic AI Tutor</h1>
-          <p className="text-sm text-gray-600 mt-1">
-            Pick a phrase below, listen to its pronunciation, and reply by voice or text — no account required.
-          </p>
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
+      <div className="max-w-2xl mx-auto surface-card rounded-3xl p-5 sm:p-8 space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2.5 py-1 rounded-full">
+              Interactive Voice Sandbox · No Sign-In Required
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
+              Try the Arabic AI Tutor
+            </h1>
+            <p className="text-sm text-[var(--ink-secondary)]">
+              Choose a GCC, Omani, or workplace phrase, listen, and practice by voice or text.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowHarakat((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors shrink-0"
+          >
+            {showHarakat ? (
+              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{showHarakat ? 'Hide Harakat' : 'Show Harakat'}</span>
+          </button>
         </div>
 
         {/* Starter Scenarios */}
-        <div className="mb-4">
-          <div className="flex flex-wrap gap-2 mb-3">
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
             {DEMO_SCENARIOS.map((scenario) => {
               const active = selectedScenario.id === scenario.id;
               return (
@@ -111,10 +128,10 @@ export default function DemoPage() {
                   key={scenario.id}
                   type="button"
                   onClick={() => setSelectedScenario(scenario)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
                     active
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {scenario.label}
@@ -123,37 +140,54 @@ export default function DemoPage() {
             })}
           </div>
 
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 text-center">
-            <p className="text-2xl sm:text-3xl font-arabic text-gray-900 mb-2" dir="rtl">
-              {selectedScenario.arabic}
-            </p>
-            <p className="text-sm font-medium text-gray-700">{selectedScenario.english}</p>
-            <p className="text-xs italic text-gray-500 mt-0.5 mb-3">
-              {selectedScenario.transliteration}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--ink-muted)]">{selectedScenario.label}</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold">
+                {selectedScenario.dialectLabel}
+              </span>
+            </div>
+
+            <div className="text-center space-y-1">
+              <p className="text-2xl sm:text-3xl font-arabic font-semibold text-[var(--ink-primary)] leading-relaxed" dir="rtl">
+                {showHarakat ? selectedScenario.arabicVocalized : selectedScenario.arabic}
+              </p>
+              <p className="text-sm font-semibold text-[var(--ink-primary)]">{selectedScenario.english}</p>
+              <p className="text-xs italic text-[var(--ink-muted)]">
+                {selectedScenario.transliteration}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               <ArabicSpeakButton
-                text={selectedScenario.arabic}
-                lang="ar-SA"
+                text={selectedScenario.arabicVocalized}
+                lang={selectedScenario.speechLang}
                 label="Listen"
                 disableServerFallback
               />
               <button
                 type="button"
                 onClick={() => setInputText(selectedScenario.arabic)}
-                className="text-xs px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-medium"
+                className="text-xs px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-semibold transition-colors"
               >
                 Use phrase in input
               </button>
             </div>
+
+            {selectedScenario.culturalNote && (
+              <p className="text-xs text-[var(--accent-secondary-ink)] bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] rounded-xl px-3 py-2 text-left">
+                <span className="font-semibold">Tip:</span> {selectedScenario.culturalNote}
+              </p>
+            )}
           </div>
         </div>
 
         {/* Input Composer */}
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3">
           <div className="flex gap-2">
             <input
               type="text"
+              aria-label="Arabic reply input"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
@@ -162,17 +196,17 @@ export default function DemoPage() {
                   sendTurn(inputText, lastAudio);
                 }
               }}
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="اكتب ردك بالعربية أو استخدم الميكروفون"
+              className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
+              placeholder="اكتب ردك بالعربية أو استخدم الميكروفون…"
             />
             <button
               type="button"
               onClick={() => sendTurn(inputText, lastAudio)}
               disabled={loading || (!inputText.trim() && !lastAudio)}
-              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
+              className="inline-flex items-center px-4 py-2.5 min-h-[44px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
             >
-              <Send className="w-4 h-4 mr-1.5" />
-              {loading ? 'Sending...' : 'Send'}
+              <Send className="w-4 h-4 mr-1.5" aria-hidden="true" />
+              {loading ? 'Sending…' : 'Send'}
             </button>
           </div>
 
@@ -184,18 +218,19 @@ export default function DemoPage() {
               recordedAudio={lastAudio}
               onDiscardRecording={() => setLastAudio(null)}
               expectedText={selectedScenario.arabic}
-              language="ar-SA"
+              language={selectedScenario.speechLang}
             />
             {lastAudio && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
-                <Mic className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)] tabular-nums">
+                <Mic className="w-3.5 h-3.5" aria-hidden="true" />
                 Ready ({Math.max(1, Math.round(lastAudio.size / 1024))} KB)
                 <button
                   type="button"
                   onClick={() => setLastAudio(null)}
                   aria-label="Remove attached recording"
+                  className="hover:opacity-75"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -203,9 +238,9 @@ export default function DemoPage() {
         </div>
 
         {replySuggestions.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-500 inline-flex items-center">
-              <Sparkles className="w-3.5 h-3.5 mr-1 text-amber-500" />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-[var(--ink-muted)] inline-flex items-center">
+              <Sparkles className="w-3.5 h-3.5 mr-1 text-[var(--accent-secondary)]" aria-hidden="true" />
               Next replies:
             </span>
             {replySuggestions.map((prompt, idx) => (
@@ -213,7 +248,7 @@ export default function DemoPage() {
                 key={idx}
                 type="button"
                 onClick={() => setInputText(prompt)}
-                className="text-xs px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition-colors font-arabic"
+                className="text-xs px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
               >
                 {prompt}
               </button>
@@ -221,53 +256,60 @@ export default function DemoPage() {
           </div>
         )}
 
-        {loading && <p className="text-sm text-gray-500 text-center my-3">Processing...</p>}
+        {loading && (
+          <p className="text-sm text-[var(--ink-muted)] text-center" aria-live="polite">
+            Processing…
+          </p>
+        )}
         {error && (
-          <div className="my-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <div
+            role="alert"
+            className="p-3.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-xl text-sm text-[var(--danger-ink)]"
+          >
             {error}
           </div>
         )}
 
         {/* Conversation History */}
         {history.length > 0 && (
-          <div className="mt-5 space-y-4 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-96 overflow-y-auto pr-1 pt-2 border-t border-[var(--border-default)]">
             {history.map((turn, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex justify-end">
-                  <div className="bg-blue-600 text-white rounded-2xl rounded-br-sm px-4 py-2 max-w-[85%] text-sm">
+                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[85%] text-sm">
                     <p className="font-arabic">{turn.user.text}</p>
                     {turn.user.hasAudio && (
-                      <span className="block text-[11px] text-blue-100 mt-0.5">
+                      <span className="block text-[11px] opacity-80 mt-0.5">
                         Voice recording analyzed
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-gray-100 border border-gray-200 rounded-2xl rounded-bl-sm p-4 space-y-2">
+                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-base text-gray-900 font-arabic font-medium" dir="rtl">
+                    <p className="text-base text-[var(--ink-primary)] font-arabic font-semibold" dir="rtl">
                       {turn.agent.response}
                     </p>
                     <ArabicSpeakButton
                       text={turn.agent.response}
-                      lang="ar-SA"
+                      lang={selectedScenario.speechLang}
                       label="Listen"
                       disableServerFallback
                     />
                   </div>
 
                   {turn.agent.translation && (
-                    <p className="text-sm text-gray-600">{turn.agent.translation}</p>
+                    <p className="text-sm text-[var(--ink-secondary)]">{turn.agent.translation}</p>
                   )}
 
                   {turn.agent.teaching && turn.agent.teaching.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       {turn.agent.teaching.map((tip, tIdx) => (
-                        <div key={tIdx} className="flex items-start gap-2 text-xs text-gray-700">
+                        <div key={tIdx} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
                           <span
-                            className={`px-2 py-0.5 rounded font-semibold capitalize shrink-0 ${
-                              TEACHING_BADGE_STYLES[tip.type] || 'bg-gray-200 text-gray-800'
+                            className={`px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
+                              TEACHING_BADGE_STYLES[tip.type] || 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
                             }`}
                           >
                             {tip.type}
@@ -288,19 +330,19 @@ export default function DemoPage() {
         )}
 
         {/* Sign-in CTA */}
-        <div className="mt-6 pt-5 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p className="text-sm text-gray-600">
-            Ready for structured lessons, dialect tuning, and progress tracking?
+        <div className="pt-5 border-t border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Ready for structured GCC &amp; Omani lessons, saved chats, and local timezone streaks?
           </p>
           <Link
             href="/auth"
-            className="inline-flex items-center justify-center px-4 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white text-sm font-semibold rounded-lg hover:from-orange-600 hover:to-red-600 transition-colors shrink-0"
+            className="inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] text-sm font-semibold rounded-full transition-colors shrink-0"
           >
             Sign in with Google
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

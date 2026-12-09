@@ -4,7 +4,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, Loader2, Mic } from 'lucide-react';
 
 interface AuthClientProps {
   initialError?: string | null;
@@ -72,27 +73,55 @@ export default function AuthClient({ initialError = null }: AuthClientProps) {
   }, [handleAuthStateChange, supabase.auth]);
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 flex items-center justify-center relative overflow-hidden p-4">
-      <div className="absolute top-20 left-10 text-white/10 text-6xl font-arabic animate-bounce">
-        تسجيل الدخول
+    <div
+      className="min-h-[calc(100dvh-3.5rem)] flex items-center justify-center relative overflow-hidden p-4 sm:p-6"
+      style={{ background: 'var(--hero-surface)' }}
+    >
+      <div
+        className="pointer-events-none select-none absolute top-14 left-6 text-6xl font-arabic opacity-[0.06] text-[var(--ink-primary)]"
+        aria-hidden="true"
+      >
+        حياك الله
       </div>
-      <div className="absolute top-60 right-10 text-white/10 text-6xl font-arabic animate-bounce delay-1000">
-        مرحبا
-      </div>
-      <div className="absolute bottom-20 left-20 text-white/10 text-6xl font-arabic animate-bounce delay-2000">
-        ابدأ
+      <div
+        className="pointer-events-none select-none absolute bottom-14 right-6 text-6xl font-arabic opacity-[0.06] text-[var(--ink-primary)]"
+        aria-hidden="true"
+      >
+        أهلاً وسهلاً
       </div>
 
-      <div className="max-w-md w-full bg-white/95 backdrop-blur-md rounded-lg shadow-xl p-8 text-center relative z-10">
-        <h1 className="text-4xl font-bold text-gray-800 mb-4 font-arabic">كليمة - تسجيل الدخول</h1>
-        <p className="text-gray-600 mb-6">
-          Sign in with Google to start practicing spoken Gulf and Omani Arabic.
-        </p>
+      <div className="max-w-md w-full surface-card rounded-3xl p-7 sm:p-9 relative z-10 space-y-6">
+        <div className="text-center space-y-2">
+          <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-3 py-1 rounded-full">
+            GCC &amp; Omani Early Beta
+          </span>
+          <h1 className="text-3xl font-bold text-[var(--ink-primary)] font-arabic">
+            كليمة - تسجيل الدخول
+          </h1>
+          <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+            Sign in with Google to save your Gulf and Omani Arabic lessons, voice practice chats, and local-timezone streaks.
+          </p>
+        </div>
+
+        <ul className="space-y-2.5 text-sm text-[var(--ink-secondary)] bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-4">
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+            <span>5 structured GCC, Omani &amp; workplace starter tracks</span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+            <span>Up to 15 free daily AI voice &amp; chat tutor turns</span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+            <span>Zero fees or card required during beta</span>
+          </li>
+        </ul>
 
         {error && (
           <div
             role="alert"
-            className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 text-left"
+            className="p-4 bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-2xl text-[var(--danger-ink)] text-left"
           >
             <p className="font-semibold text-sm">Authentication Error</p>
             <p className="text-sm mt-1">{error}</p>
@@ -103,12 +132,12 @@ export default function AuthClient({ initialError = null }: AuthClientProps) {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={isSigningIn}
-          className="w-full min-h-12 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 disabled:opacity-60 text-white px-6 py-3 rounded-full font-semibold shadow-md transition-colors flex items-center justify-center gap-3 cursor-pointer"
+          className="w-full min-h-[48px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 text-[var(--accent-primary-ink)] px-6 py-3 rounded-full font-semibold transition-colors flex items-center justify-center gap-3 cursor-pointer touch-manipulation"
         >
           {isSigningIn ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Connecting to Google...</span>
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+              <span>Connecting to Google…</span>
             </>
           ) : (
             <>
@@ -125,15 +154,19 @@ export default function AuthClient({ initialError = null }: AuthClientProps) {
           )}
         </button>
 
-        <button
-          onClick={() => router.push('/')}
-          className="mt-6 flex items-center justify-center text-blue-600 hover:text-blue-800 mx-auto"
-          aria-label="Back to Home"
-        >
-          <ArrowLeft className="w-5 h-5 mr-2" />
-          Back to Home
-        </button>
+        <div className="pt-2 flex items-center justify-between text-xs text-[var(--ink-muted)] border-t border-[var(--border-default)]">
+          <Link
+            href="/demo"
+            className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-primary)] hover:underline"
+          >
+            <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+            Try Voice Demo first
+          </Link>
+          <Link href="/" className="hover:text-[var(--ink-primary)] transition-colors">
+            Home
+          </Link>
+        </div>
       </div>
-    </main>
+    </div>
   );
 }

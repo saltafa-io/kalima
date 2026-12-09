@@ -273,19 +273,22 @@ export default function VoiceRecorder({
 
   if (error) {
     return (
-      <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
+      <div
+        role="alert"
+        className="p-3 bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-xl text-[var(--danger-ink)] text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 w-full"
+      >
         <div>
           <p className="font-semibold">{error}</p>
-          <p className="text-xs mt-0.5 text-red-700">
+          <p className="text-xs mt-0.5 opacity-90">
             You can type your response or retry recording.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setError(null)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-red-300 text-red-800 rounded-md font-medium hover:bg-red-100 shrink-0 self-start sm:self-center"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bg-surface)] border border-[var(--danger-border)] text-[var(--danger-ink)] rounded-full font-medium hover:opacity-90 shrink-0 self-start sm:self-center min-h-[36px] touch-manipulation"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           Try Again
         </button>
       </div>
@@ -298,35 +301,41 @@ export default function VoiceRecorder({
         <button
           type="button"
           onClick={isRecording ? stopRecording : startRecording}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-medium text-white transition-colors ${
-            isRecording ? 'bg-red-500 hover:bg-red-600 animate-pulse' : 'bg-blue-600 hover:bg-blue-700'
+          className={`inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-full text-sm font-semibold transition-colors touch-manipulation ${
+            isRecording
+              ? 'bg-[var(--danger-ink)] text-white animate-pulse'
+              : 'bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)]'
           }`}
           aria-label={isRecording ? 'Stop recording' : 'Start recording'}
         >
-          {isRecording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          {isRecording ? <Square className="w-4 h-4" aria-hidden="true" /> : <Mic className="w-4 h-4" aria-hidden="true" />}
           <span>{isRecording ? 'Stop' : 'Speak'}</span>
         </button>
-        <span className="text-sm text-gray-600 font-arabic">
-          {isRecording ? 'جارِ التسجيل...' : 'اضغط للتسجيل'}
+        <span className="text-sm text-[var(--ink-secondary)] font-arabic">
+          {isRecording ? 'جارِ التسجيل…' : 'اضغط للتسجيل'}
         </span>
       </div>
 
       {previewUrl && !isRecording && (
-        <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl px-3 py-2">
           <audio controls src={previewUrl} className="h-8 max-w-[230px]" aria-label="Recorded audio preview" />
           <button
             type="button"
             onClick={handleDiscard}
-            className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 hover:text-red-600 px-2 py-1 rounded hover:bg-gray-100"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger-ink)] px-2.5 py-1 rounded-full hover:bg-[var(--bg-surface)] transition-colors"
             aria-label="Discard recording"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             Discard
           </button>
         </div>
       )}
 
-      {notice && <p className="text-xs text-gray-500">{notice}</p>}
+      {notice && (
+        <p className="text-xs text-[var(--ink-muted)]" aria-live="polite">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }

@@ -12,7 +12,11 @@ import {
   loadLessonConversation,
   saveConversationTurn,
 } from '@/lib/services/conversationService';
-import { buildDefaultProfile, getProfile } from '@/lib/services/profileService';
+import {
+  buildDefaultProfile,
+  getProfile,
+  resolvePracticeDialect,
+} from '@/lib/services/profileService';
 import {
   AgentConfig,
   AgentTurnSummary,
@@ -146,10 +150,21 @@ export async function POST(request: NextRequest) {
         validLessonId && validItemId
           ? supabase
               .from('lesson_items')
-              .select('id, lesson_id, content_arabic')
+              .select('id, lesson_id, content_arabic, dialect')
               .eq('id', validItemId)
               .eq('lesson_id', validLessonId)
               .maybeSingle()
+              .then(async (res) => {
+                if (res.error && (res.error.code === '42703' || res.error.code === 'PGRST204')) {
+                  return supabase
+                    .from('lesson_items')
+                    .select('id, lesson_id, content_arabic')
+                    .eq('id', validItemId)
+                    .eq('lesson_id', validLessonId)
+                    .maybeSingle();
+                }
+                return res;
+              })
           : Promise.resolve({ data: null, error: null }),
         validEnrollmentId
           ? supabase
@@ -176,7 +191,20 @@ export async function POST(request: NextRequest) {
       focusArea = verifiedLesson.objective;
     }
 
+    let curriculumDialectScope: string | null = null;
+    if (verifiedLesson?.curriculum_id) {
+      const curriculumScopeRes = await supabase
+        .from('curricula')
+        .select('dialect_scope')
+        .eq('id', verifiedLesson.curriculum_id)
+        .maybeSingle();
+      if (!curriculumScopeRes.error && curriculumScopeRes.data) {
+        curriculumDialectScope = (curriculumScopeRes.data as { dialect_scope?: string | null }).dialect_scope ?? null;
+      }
+    }
+
     const verifiedItemId = itemResult.data?.id ?? undefined;
+    const verifiedItemDialect = (itemResult.data as { dialect?: string | null } | null)?.dialect ?? null;
     const verifiedExpectedText = itemResult.data?.content_arabic || expectedTextStr;
 
     const verifiedEnrollmentId =
@@ -188,6 +216,12 @@ export async function POST(request: NextRequest) {
     if (profileResult?.profile) {
       userProfile = profileResult.profile;
     }
+
+    const effectiveDialect = resolvePracticeDialect({
+      itemDialect: verifiedItemDialect,
+      curriculumDialectScope,
+      profileDialect: userProfile.dialect,
+    });
 
     const previousExchanges = verifiedLesson
       ? buildExchangesFromPersistedTurns(persistedTurns, verifiedItemId ?? null, 5)
@@ -208,7 +242,9 @@ export async function POST(request: NextRequest) {
 
     const initialContext: ConversationContext = {
       userLevel: userProfile.level,
-      dialect: userProfile.dialect,
+      dialect: effectiveDialect,
+      track: userProfile.track,
+      gccCountry: userProfile.gccCountry,
       userGoals: userProfile.goals,
       enrollmentId: verifiedEnrollmentId,
       lessonId: verifiedLesson?.id,

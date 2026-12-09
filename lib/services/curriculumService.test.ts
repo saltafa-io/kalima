@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getNextLesson, getCurriculumWithProgress } from './curriculumService';
+import {
+  getNextLesson,
+  getCurriculumWithProgress,
+  getLessonForPractice,
+} from './curriculumService';
 
 type QueryResult = { data: unknown; error: { message: string } | null };
 
@@ -212,5 +216,103 @@ describe('getCurriculumWithProgress', () => {
         completed_at: null,
       },
     ]);
+  });
+});
+
+describe('getLessonForPractice', () => {
+  it('loads Harakat, dialect, audio_url, cultural_note, and curriculum_dialect_scope', async () => {
+    const supabase = {
+      from: jest.fn((table: string) => {
+        if (table === 'lessons') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: 'l-om',
+                    curriculum_id: 'c-om',
+                    order: 1,
+                    title: 'Muscat Greetings',
+                    objective: 'Greet warmly',
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'lesson_items') {
+          return {
+            select: () => ({
+              eq: () => ({
+                order: async () => ({
+                  data: [
+                    {
+                      id: 'i-1',
+                      lesson_id: 'l-om',
+                      order: 1,
+                      content_arabic: 'مو أخبارك؟',
+                      content_arabic_vocalized: 'مُو أَخْبَارَك؟',
+                      content_english: 'How are things?',
+                      content_transliteration: 'Mū akhbārak?',
+                      dialect: 'omani',
+                      audio_url: 'https://cdn.example/lesson-audio/i-1.wav',
+                      cultural_note: 'Signature Omani opener.',
+                      created_at: '2026-12-10T00:00:00Z',
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'curricula') {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: 'c-om',
+                    name: 'Everyday Omani Arabic',
+                    dialect_scope: 'omani',
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'user_enrollments') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: { id: 'enr-1' }, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'user_lesson_progress') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as SupabaseClient;
+
+    const result = await getLessonForPractice(supabase, 'user-1', 'l-om');
+    expect(result?.lesson.curriculum_dialect_scope).toBe('omani');
+    expect(result?.items[0].content_arabic_vocalized).toBe('مُو أَخْبَارَك؟');
+    expect(result?.items[0].cultural_note).toBe('Signature Omani opener.');
+    expect(result?.items[0].audio_url).toBe('https://cdn.example/lesson-audio/i-1.wav');
   });
 });

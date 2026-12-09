@@ -1,7 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
-import { Curriculum } from '@/types/curriculum';
+import type { Curriculum } from '@/types/curriculum';
 import CurriculaClient from './CurriculaClient';
+
+export const dynamic = 'force-dynamic';
 
 export default async function CurriculaPage() {
   const supabase = await createClient();
@@ -14,19 +16,38 @@ export default async function CurriculaPage() {
     redirect('/auth');
   }
 
-  // Fetch all curricula and the user's enrollments in parallel
   const [curriculaResult, enrollmentsResult] = await Promise.all([
-    supabase.from('curricula').select('*').order('name'),
+    supabase
+      .from('curricula')
+      .select('*')
+      .eq('is_active', true)
+      .order('order_index', { ascending: true })
+      .order('name', { ascending: true }),
     supabase.from('user_enrollments').select('curriculum_id').eq('user_id', user.id),
   ]);
 
-  const { data: curriculaData, error: curriculaError } = curriculaResult;
+  let curriculaData = curriculaResult.data;
+  let curriculaError = curriculaResult.error;
+
+  if (
+    curriculaError &&
+    (curriculaError.code === '42703' ||
+      curriculaError.code === 'PGRST204' ||
+      /column/i.test(curriculaError.message || ''))
+  ) {
+    const legacyCurricula = await supabase.from('curricula').select('*').order('name');
+    curriculaData = legacyCurricula.data;
+    curriculaError = legacyCurricula.error;
+  }
+
   const { data: enrollmentsData, error: enrollmentsError } = enrollmentsResult;
 
   if (curriculaError || enrollmentsError) {
     return (
-      <div className="flex justify-center items-center min-h-screen text-red-500">
-        Error: {curriculaError?.message || enrollmentsError?.message}
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex justify-center items-center p-6 text-[var(--danger-ink)]">
+        <div className="surface-card rounded-2xl p-6 max-w-md text-center">
+          Error loading tracks: {curriculaError?.message || enrollmentsError?.message}
+        </div>
       </div>
     );
   }
@@ -35,12 +56,12 @@ export default async function CurriculaPage() {
   const initialEnrolledIds: string[] = enrollmentsData?.map((e) => e.curriculum_id) || [];
 
   return (
-    <main className="min-h-screen bg-gray-100 p-8">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
       <CurriculaClient
         initialCurricula={initialCurricula}
         initialEnrolledIds={initialEnrolledIds}
         user={user}
       />
-    </main>
+    </div>
   );
 }

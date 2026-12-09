@@ -6,7 +6,20 @@ export type TeachingStyle = 'casual' | 'formal' | 'encouraging' | 'challenging';
 
 export type UserLevel = 'beginner' | 'intermediate' | 'advanced';
 
-export type ArabicDialect = 'msa' | 'egyptian' | 'levantine' | 'gulf';
+export type ArabicDialect = 'gulf' | 'omani' | 'msa' | 'egyptian' | 'levantine';
+
+export type UserTrack = 'visitor' | 'expat';
+
+export type GCCCountry = 'AE' | 'SA' | 'OM' | 'QA' | 'KW' | 'BH' | 'OTHER';
+
+export type GCCTimezone =
+  | 'Asia/Dubai'
+  | 'Asia/Muscat'
+  | 'Asia/Riyadh'
+  | 'Asia/Qatar'
+  | 'Asia/Kuwait'
+  | 'Asia/Bahrain'
+  | 'UTC';
 
 export interface UserProfile {
   id: string;
@@ -14,6 +27,9 @@ export interface UserProfile {
   email: string;
   level: UserLevel;
   dialect: ArabicDialect;
+  track?: UserTrack;
+  gccCountry?: GCCCountry;
+  timezone?: GCCTimezone;
   goals: string[];
 }
 
@@ -26,6 +42,8 @@ export interface AgentPersonality {
 export interface ConversationContext {
   userLevel: UserLevel;
   dialect?: ArabicDialect;
+  track?: UserTrack;
+  gccCountry?: GCCCountry;
   curriculumId?: string; // From user_enrollments
   enrollmentId?: string; // From user_enrollments
   lessonId?: string;     // From user_lesson_progress

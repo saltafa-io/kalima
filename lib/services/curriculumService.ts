@@ -30,6 +30,7 @@ export interface LessonPracticeData {
     id: string;
     curriculum_id: string;
     curriculum_name: string;
+    curriculum_dialect_scope?: Curriculum['dialect_scope'];
     order: number;
     title: string;
     objective: string;
@@ -207,7 +208,9 @@ export async function getLessonForPractice(
       .maybeSingle(),
     supabase
       .from('lesson_items')
-      .select('id, lesson_id, order, content_arabic, content_english, content_transliteration, created_at')
+      .select(
+        'id, lesson_id, order, content_arabic, content_arabic_vocalized, content_english, content_transliteration, dialect, audio_url, cultural_note, created_at'
+      )
       .eq('lesson_id', lessonId)
       .order('order', { ascending: true }),
   ]);
@@ -218,14 +221,36 @@ export async function getLessonForPractice(
   if (!lessonResult.data) {
     return null;
   }
+
+  let itemsData = itemsResult.data as LessonItem[] | null;
   if (itemsResult.error) {
-    throw new Error(itemsResult.error.message, { cause: itemsResult.error });
+    if (
+      itemsResult.error.code === '42703' ||
+      itemsResult.error.code === 'PGRST204' ||
+      /column/i.test(itemsResult.error.message || '')
+    ) {
+      const legacyItems = await supabase
+        .from('lesson_items')
+        .select('id, lesson_id, order, content_arabic, content_english, content_transliteration, created_at')
+        .eq('lesson_id', lessonId)
+        .order('order', { ascending: true });
+      if (legacyItems.error) {
+        throw new Error(legacyItems.error.message, { cause: legacyItems.error });
+      }
+      itemsData = legacyItems.data as LessonItem[] | null;
+    } else {
+      throw new Error(itemsResult.error.message, { cause: itemsResult.error });
+    }
   }
 
   const lessonRow = lessonResult.data;
 
   const [curriculumResult, enrollmentResult] = await Promise.all([
-    supabase.from('curricula').select('id, name').eq('id', lessonRow.curriculum_id).maybeSingle(),
+    supabase
+      .from('curricula')
+      .select('id, name, dialect_scope')
+      .eq('id', lessonRow.curriculum_id)
+      .maybeSingle(),
     requestedEnrollmentId
       ? supabase
           .from('user_enrollments')
@@ -241,8 +266,30 @@ export async function getLessonForPractice(
           .maybeSingle(),
   ]);
 
+  let curriculumData = curriculumResult.data as {
+    id?: string;
+    name?: string;
+    dialect_scope?: Curriculum['dialect_scope'];
+  } | null;
+
   if (curriculumResult.error) {
-    throw new Error(curriculumResult.error.message, { cause: curriculumResult.error });
+    if (
+      curriculumResult.error.code === '42703' ||
+      curriculumResult.error.code === 'PGRST204' ||
+      /column/i.test(curriculumResult.error.message || '')
+    ) {
+      const legacyCurriculum = await supabase
+        .from('curricula')
+        .select('id, name')
+        .eq('id', lessonRow.curriculum_id)
+        .maybeSingle();
+      if (legacyCurriculum.error) {
+        throw new Error(legacyCurriculum.error.message, { cause: legacyCurriculum.error });
+      }
+      curriculumData = legacyCurriculum.data as { id?: string; name?: string } | null;
+    } else {
+      throw new Error(curriculumResult.error.message, { cause: curriculumResult.error });
+    }
   }
   if (enrollmentResult.error) {
     throw new Error(enrollmentResult.error.message, { cause: enrollmentResult.error });
@@ -275,12 +322,13 @@ export async function getLessonForPractice(
     lesson: {
       id: lessonRow.id,
       curriculum_id: lessonRow.curriculum_id,
-      curriculum_name: curriculumResult.data?.name || 'Curriculum',
+      curriculum_name: curriculumData?.name || 'Curriculum',
+      curriculum_dialect_scope: curriculumData?.dialect_scope,
       order: lessonRow.order,
       title: lessonRow.title,
       objective: lessonRow.objective || '',
     },
-    items: (itemsResult.data || []) as LessonItem[],
+    items: (itemsData || []) as LessonItem[],
     enrollmentId,
     progress,
   };

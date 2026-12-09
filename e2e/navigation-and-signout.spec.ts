@@ -27,4 +27,25 @@ test.describe('Navigation & Sign Out', () => {
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/auth$/);
   });
+
+  test('renders mobile bottom tab bar without horizontal overflow on small viewports', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAs(page, 'e2e-onboarded-user', '/dashboard');
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Today' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Tracks' })).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(false);
+
+    await mobileNav.getByRole('link', { name: 'Tracks' }).click();
+    await expect(page).toHaveURL(/\/curricula$/);
+  });
 });

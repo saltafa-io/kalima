@@ -6,7 +6,7 @@ test.describe('First-Time Onboarding & Profile Settings', () => {
     await resetMockBackend();
   });
 
-  test('guides a new user through onboarding, persists dialect/goals, and updates settings', async ({
+  test('guides a new user through GCC & Omani onboarding, persists dialect/timezone/goals, and updates settings', async ({
     page,
   }) => {
     await signInAs(page, 'e2e-new-user', '/dashboard');
@@ -17,46 +17,53 @@ test.describe('First-Time Onboarding & Profile Settings', () => {
     await expect(page.getByRole('heading', { name: 'Complete Your Profile' })).toBeVisible();
 
     await page.getByLabel(/Display Name/).fill('Zayd Al-Mansoor');
-    await page.getByRole('button', { name: /Intermediate/ }).click();
-    await page.getByRole('button', { name: /Egyptian \(Masri\)/ }).click();
+    await page.getByRole('button', { name: /Visitor \/ Traveler/ }).click();
+    await page.getByLabel('Country & Streak Timezone').selectOption('OM');
+    await expect(page.getByText('Daily streaks reset at midnight in Asia/Muscat (UTC+4).')).toBeVisible();
 
-    await page.getByLabel('Learning Goals').fill('Speak comfortably with Cairo locals');
+    await page.getByRole('button', { name: /Intermediate/ }).click();
+    await page.getByRole('button', { name: /Omani Arabic/ }).click();
+
+    await page.getByLabel('Learning Goals').fill('Order comfortably at Muttrah Souq');
     await page.getByRole('button', { name: 'Add' }).click();
-    await page.getByRole('button', { name: '+ Travel & directions' }).click();
+    await page.getByRole('button', { name: '+ Cafés & souqs' }).click();
 
     await page.getByRole('button', { name: 'Save & Continue to Dashboard' }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByText('Welcome back, Zayd Al-Mansoor!')).toBeVisible();
+    await expect(page.getByText('Visitor Track')).toBeVisible();
+    await expect(page.getByText('Midnight reset: Asia/Muscat')).toBeVisible();
 
-    // Open Profile & Settings via sticky UserMenu and verify SSR reload persistence
+    // Open Profile & Settings via UserMenu and verify SSR reload persistence
     await page.getByRole('button', { name: 'User menu' }).click();
     await page.getByRole('link', { name: 'Profile & Settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
 
     await page.reload();
     await expect(page.getByLabel(/Display Name/)).toHaveValue('Zayd Al-Mansoor');
-    await expect(page.getByText('Speak comfortably with Cairo locals')).toBeVisible();
-    await expect(page.getByText('Travel & directions')).toBeVisible();
+    await expect(page.getByLabel('Country & Streak Timezone')).toHaveValue('OM');
+    await expect(page.getByText('Order comfortably at Muttrah Souq')).toBeVisible();
+    await expect(page.getByText('Cafés & souqs')).toBeVisible();
 
     // Remove one goal and save changes
     await page
-      .getByRole('button', { name: 'Remove goal Travel & directions' })
+      .getByRole('button', { name: 'Remove goal Cafés & souqs' })
       .click();
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByText('Profile and learning preferences saved!')).toBeVisible();
 
     await page.reload();
     await expect(
-      page.getByRole('button', { name: 'Remove goal Travel & directions' })
+      page.getByRole('button', { name: 'Remove goal Cafés & souqs' })
     ).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: '+ Travel & directions' })
+      page.getByRole('button', { name: '+ Cafés & souqs' })
     ).toBeVisible();
-    await expect(page.getByText('Speak comfortably with Cairo locals')).toBeVisible();
+    await expect(page.getByText('Order comfortably at Muttrah Souq')).toBeVisible();
   });
 
-  test('allows skipping onboarding with default beginner/MSA profile', async ({ page }) => {
+  test('allows skipping onboarding with default beginner/Gulf profile', async ({ page }) => {
     await signInAs(page, 'e2e-new-user', '/dashboard');
     await expect(page).toHaveURL(/\/settings\?onboarding=1/);
 

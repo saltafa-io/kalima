@@ -138,4 +138,32 @@ describe('ArabicAIAgent', () => {
       { role: 'user', content: 'كيف حالك؟' },
     ]);
   });
+
+  it('includes Omani dialect and visitor country context in the system prompt', async () => {
+    const generateSpy = jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
+      JSON.stringify({
+        arabic: 'الحمد لله تمام، وأنت مو أخبارك؟',
+        translation: 'Doing great, how are things with you?',
+        teaching: [{ type: 'encourage', content: 'Great Omani greeting!' }],
+        nextPrompts: ['واجد زين'],
+      })
+    );
+
+    const context: ConversationContext = {
+      userLevel: 'beginner',
+      dialect: 'omani',
+      track: 'visitor',
+      gccCountry: 'OM',
+      previousExchanges: [],
+    };
+
+    const agent = new ArabicAIAgent(baseConfig, context);
+    const res = await agent.processUserInput('مو أخبارك؟');
+
+    const systemPromptArg = generateSpy.mock.calls[0][0];
+    expect(systemPromptArg).toContain('Omani Arabic');
+    expect(systemPromptArg).toContain('Short-term GCC visitor / traveler');
+    expect(systemPromptArg).toContain('OM');
+    expect(res.nextPrompts).toEqual(['واجد زين']);
+  });
 });

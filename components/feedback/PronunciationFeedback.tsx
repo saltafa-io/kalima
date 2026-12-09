@@ -15,40 +15,47 @@ const PronunciationFeedback: React.FC<PronunciationFeedbackProps> = ({ feedback 
   const { score, corrections, tips } = feedback;
 
   const getScoreColor = (s: number) => {
-    if (s >= 0.9) return 'text-green-600';
-    if (s >= 0.7) return 'text-yellow-600';
-    return 'text-red-600';
+    if (s >= 0.9) return 'text-[var(--success-ink)]';
+    if (s >= 0.7) return 'text-[var(--warning-ink)]';
+    return 'text-[var(--danger-ink)]';
   };
 
   const getScoreIcon = (s: number) => {
-    if (s >= 0.9) return <CheckCircle className="w-5 h-5 inline-block mr-2" />;
-    if (s >= 0.7) return <AlertTriangle className="w-5 h-5 inline-block mr-2" />;
-    return <XCircle className="w-5 h-5 inline-block mr-2" />;
+    if (s >= 0.9) return <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />;
+    if (s >= 0.7) return <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />;
+    return <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />;
   };
 
   return (
-    <div className="mt-4 p-3 border-l-4 rounded-r-lg bg-gray-50 border-gray-300">
-      <h4 className="text-sm font-semibold text-gray-700 mb-2">Pronunciation Feedback</h4>
-      
-      <div className={`flex items-center font-bold ${getScoreColor(score)}`}>
-        {getScoreIcon(score)}
-        Score: {Math.round(score * 100)}%
+    <div className="mt-3 p-3 border-l-4 rounded-r-xl bg-[var(--bg-subtle)] border-[var(--accent-primary)]">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+          Pronunciation Feedback
+        </h4>
+        <div className={`inline-flex items-center gap-1.5 text-sm font-bold tabular-nums ${getScoreColor(score)}`}>
+          {getScoreIcon(score)}
+          <span>Score: {Math.round(score * 100)}%</span>
+        </div>
       </div>
 
       {corrections && corrections.length > 0 && (
         <div className="mt-2">
-          <h5 className="text-xs font-semibold text-gray-600">Corrections:</h5>
-          <ul className="list-disc list-inside text-xs text-gray-600 font-mono">
-            {corrections.map((correction, i) => <li key={i}>{correction}</li>)}
+          <h5 className="text-xs font-semibold text-[var(--ink-secondary)]">Corrections:</h5>
+          <ul className="list-disc list-inside text-xs text-[var(--ink-secondary)] font-mono mt-0.5">
+            {corrections.map((correction, i) => (
+              <li key={i}>{correction}</li>
+            ))}
           </ul>
         </div>
       )}
 
       {tips && tips.length > 0 && (
         <div className="mt-2">
-          <h5 className="text-xs font-semibold text-gray-600">Tips:</h5>
-          <ul className="list-disc list-inside text-xs text-gray-600">
-            {tips.map((tip, i) => <li key={i}>{tip}</li>)}
+          <h5 className="text-xs font-semibold text-[var(--ink-secondary)]">Coaching Note:</h5>
+          <ul className="list-disc list-inside text-xs text-[var(--ink-secondary)] mt-0.5">
+            {tips.map((tip, i) => (
+              <li key={i}>{tip}</li>
+            ))}
           </ul>
         </div>
       )}

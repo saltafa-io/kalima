@@ -3,39 +3,81 @@ import type { AgentResponse, TeachingAction } from '@/types/agent';
 export interface DemoScenario {
   id: string;
   label: string;
+  dialectLabel: string;
   arabic: string;
+  arabicVocalized: string;
   english: string;
   transliteration: string;
+  culturalNote: string;
+  speechLang: string;
 }
 
 export const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'greeting',
     label: 'Greeting',
+    dialectLabel: 'Gulf Shared',
     arabic: 'مرحباً، كيف حالك؟',
+    arabicVocalized: 'مَرْحَبًا، كَيْفَ حَالُكَ؟',
     english: 'Hello, how are you?',
     transliteration: 'Marhaban, kayfa haluk?',
+    culturalNote: 'Widely understood everywhere across the GCC; locals appreciate a relaxed smile before asking about family or work.',
+    speechLang: 'ar-AE',
+  },
+  {
+    id: 'omani-greeting',
+    label: 'Omani Greeting',
+    dialectLabel: 'Omani',
+    arabic: 'هلا والله، مو أخبارك؟',
+    arabicVocalized: 'هَلَا وَاللَّه، مُو أَخْبَارَك؟',
+    english: 'Hey there, how are things with you?',
+    transliteration: 'Hala wallah, mo akhbarak?',
+    culturalNote: 'Signature Muscat & Omani warm opener — replying "Al-hamdulillah tamam" fits almost any situation.',
+    speechLang: 'ar-OM',
   },
   {
     id: 'coffee',
     label: 'Ordering Coffee',
+    dialectLabel: 'Gulf',
     arabic: 'أريد قهوة، من فضلك.',
+    arabicVocalized: 'أُرِيدُ قَهْوَةً، مِنْ فَضْلِكَ.',
     english: 'I would like coffee, please.',
     transliteration: 'Uridu qahwa, min fadlik.',
+    culturalNote: 'In local cafés, swapping "Uridu" for "Abghi" (Khaleeji) or "Baghayt" (Omani) sounds immediately local.',
+    speechLang: 'ar-AE',
+  },
+  {
+    id: 'gcc-office',
+    label: 'GCC Office',
+    dialectLabel: 'Workplace',
+    arabic: 'عندنا اجتماع الساعة عشرة.',
+    arabicVocalized: 'عِنْدَنَا اجْتِمَاعٌ السَّاعَةَ عَشْرَة.',
+    english: 'We have a meeting at ten.',
+    transliteration: 'Indana ijtima‘ as-sa‘ah ashara.',
+    culturalNote: 'In Gulf workplaces, colleagues often offer tea or Arabic coffee ("tfaḍḍal qahwa") before jumping into the agenda.',
+    speechLang: 'ar-AE',
   },
   {
     id: 'directions',
     label: 'Asking Directions',
+    dialectLabel: 'Visitor',
     arabic: 'أين أقرب مطعم؟',
+    arabicVocalized: 'أَيْنَ أَقْرَبُ مَطْعَمٍ؟',
     english: 'Where is the nearest restaurant?',
     transliteration: 'Ayna aqrab mat‘am?',
+    culturalNote: 'With drivers and waiters across the Gulf, "Wayn..." (where) + landmarks works fast and naturally.',
+    speechLang: 'ar-AE',
   },
   {
     id: 'thanks',
     label: 'Gratitude',
+    dialectLabel: 'All GCC',
     arabic: 'شكراً جزيلاً لك.',
+    arabicVocalized: 'شُكْرًا جَزِيلًا لَكَ.',
     english: 'Thank you very much.',
     transliteration: 'Shukran jazilan lak.',
+    culturalNote: 'Pair with "Ya‘tik al-afiyah" (May God give you health) when thanking security guards, drivers, or coworkers.',
+    speechLang: 'ar-AE',
   },
 ];
 
@@ -60,6 +102,36 @@ export function buildDemoResponse(rawInput: string, historyLength: number = 0): 
       ],
       nextPrompts: ['مرحباً، كيف حالك؟', 'أريد قهوة، من فضلك.'],
       suggestedTopics: ['Greetings', 'Ordering Coffee', 'Directions'],
+    };
+  }
+
+  if (normalized.includes('مو أخبار') || normalized.includes('مو اخبار') || normalized.includes('هلا والله')) {
+    return {
+      response: 'الحمد لله تمام! حياك الله في مسقط — شنو تحب تطلب أو تتعلم اليوم؟',
+      translation: 'All good, praise God! Welcome to Muscat — what would you like to order or learn today?',
+      teaching: [
+        {
+          type: 'encourage',
+          content: '"مو أخبارك؟" (Mo akhbarak?) is the warm Omani way to check in, often paired with "واجد زين" (very good).',
+        },
+      ],
+      nextPrompts: ['الحمد لله واجد زين', 'عندنا اجتماع الساعة عشرة.'],
+      suggestedTopics: ['Omani Souq', 'Greetings'],
+    };
+  }
+
+  if (normalized.includes('اجتماع') || normalized.includes('مكتب') || normalized.includes('الساعة عشرة')) {
+    return {
+      response: 'تمام، تفضل قهوة قبل الاجتماع؟ إن شاء الله التقرير جاهز.',
+      translation: 'Sounds good — would you like coffee before the meeting? Hopefully the report is ready.',
+      teaching: [
+        {
+          type: 'explain',
+          content: '"تفضل" (Tfaddal) offers hospitality warmly, and "إن شاء الله جاهز" keeps workplace updates polite and collaborative.',
+        },
+      ],
+      nextPrompts: ['يعطيك العافية، بارك الله فيك', 'شكراً جزيلاً لك.'],
+      suggestedTopics: ['GCC Office', 'Hospitality'],
     };
   }
 

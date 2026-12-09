@@ -19,17 +19,20 @@ kalima/
 │       ├── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
 │       ├── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
 │       ├── 20261208013000_create_beta_waitlist.sql
-│       └── 20261209180000_add_conversation_history_and_quotas.sql
+│       ├── 20261209180000_add_conversation_history_and_quotas.sql
+│       └── 20261210000000_add_omani_gcc_tracks_and_audio.sql
+├── scripts/
+│   └── seed-gcc-audio.mjs          # Standalone CLI seeding lesson-audio clips via local files or free Gemini TTS.
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
 │   │   ├── startE2eStack.mjs       # Builds .next-e2e and launches Next.js + mock Supabase cleanly.
 │   │   └── testHelpers.ts          # Mock reset, /auth/callback login, TTS stub, and audio helpers.
-│   ├── landing-and-auth.spec.ts    # Landing page sections, Join Beta modal, auth guards & OAuth errors.
-│   ├── demo.spec.ts                # Public /demo scenarios, multi-turn chat, TTS, and fake mic capture.
-│   ├── onboarding-and-settings.spec.ts # First-time onboarding, skip flow, dialect/goals persistence.
-│   ├── curricula-and-learn.spec.ts # Curriculum filter/enroll, turn guard, lesson & curriculum completion.
-│   └── navigation-and-signout.spec.ts # Sticky top navigation bar and sign-out session clearing.
+│   ├── landing-and-auth.spec.ts    # Landing phrase deck, theme switcher, Join Beta modal, auth guards & errors.
+│   ├── demo.spec.ts                # Public /demo GCC/Omani scenarios, multi-turn chat, TTS, and mic capture.
+│   ├── onboarding-and-settings.spec.ts # First-time GCC/Omani onboarding, skip flow, dialect/timezone/goals.
+│   ├── curricula-and-learn.spec.ts # Curriculum focus filter/enroll, Harakat toggle, turn guard & completion.
+│   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
 │   │   ├── callback/route.ts       # OAuth PKCE code exchange preserving request host origin.
@@ -58,16 +61,19 @@ kalima/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
 │   │   ├── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
 │   │   └── waitlist/route.ts       # Public POST endpoint saving beta waitlist signups.
-│   ├── globals.css                 # Tailwind v4 setup + Noto Sans Arabic theme font token.
-│   ├── layout.tsx                  # Root layout loading Noto_Sans_Arabic via next/font/google + UserMenu.
+│   ├── globals.css                 # Tailwind v4 semantic CSS-variable tokens for 3 themes + motion/focus rules.
+│   ├── layout.tsx                  # Root layout with Plus_Jakarta_Sans, Noto_Sans_Arabic, ThemeProvider & UserMenu.
 │   └── page.tsx                    # Root landing page.
 ├── components/
-│   ├── auth/UserMenu.tsx           # Route-aware top navbar, account menu, and resilient sign-out.
+│   ├── theme/
+│   │   ├── ThemeProvider.tsx       # Client theme store syncing editorial/studio/utility across localStorage & DOM.
+│   │   └── ThemeSwitcher.tsx       # Accessible live theme switcher dropdown rendered in header navigation.
+│   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and mobile bottom tab bar.
 │   ├── audio/
-│   │   ├── ArabicSpeakButton.tsx   # Arabic browser SpeechSynthesis + /api/tts playback button.
+│   │   ├── ArabicSpeakButton.tsx   # Cached audio_url -> SpeechSynthesis -> /api/tts playback button.
 │   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture component.
 │   ├── feedback/PronunciationFeedback.tsx # Displays pronunciation score, corrections, and tips.
-│   └── landing-page.tsx            # Marketing landing page component (incl. Free during Beta pricing).
+│   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
 │   │   ├── agent.ts                # ArabicAIAgent orchestrating providers, pronunciation, and next steps.

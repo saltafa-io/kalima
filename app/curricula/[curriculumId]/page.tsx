@@ -26,20 +26,20 @@ export default async function CurriculumDetailPage({ params }: CurriculumDetailP
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-gray-100 flex items-center justify-center p-6">
-        <div className="bg-white rounded-xl shadow-md p-8 max-w-md w-full text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Curriculum Not Found</h1>
-          <p className="text-gray-600 mb-6">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6">
+        <div className="surface-card rounded-3xl p-8 max-w-md w-full text-center space-y-4">
+          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Curriculum Not Found</h1>
+          <p className="text-sm text-[var(--ink-secondary)]">
             The curriculum you requested does not exist or could not be loaded.
           </p>
           <Link
             href="/curricula"
-            className="inline-block px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700"
+            className="inline-block px-5 py-2.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold rounded-full transition-colors"
           >
             Browse Curricula
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 

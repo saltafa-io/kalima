@@ -19,13 +19,18 @@ test.describe('Public Interactive AI Demo (/demo)', () => {
       page.getByRole('heading', { name: 'Try the Arabic AI Tutor' })
     ).toBeVisible();
 
+    // Switch to Omani scenario & inspect Harakat toggle
+    await page.getByRole('button', { name: 'Omani Greeting' }).click();
+    await expect(page.getByText('Hey there, how are things with you?')).toBeVisible();
+    await expect(page.getByText('هَلَا وَاللَّه، مُو أَخْبَارَك؟')).toBeVisible();
+
     // Switch starter scenario and trigger browser TTS stub
     await page.getByRole('button', { name: 'Ordering Coffee' }).click();
     await expect(page.getByText('I would like coffee, please.')).toBeVisible();
 
     await page.getByRole('button', { name: /Listen/i }).first().click();
     const spoken = await getSpokenTexts(page);
-    expect(spoken.some((entry) => entry.text.includes('أريد قهوة'))).toBe(true);
+    expect(spoken.some((entry) => entry.text.includes('أُرِيدُ قَهْوَةً') || entry.text.includes('أريد قهوة'))).toBe(true);
 
     // Send first typed turn
     await page.getByRole('button', { name: 'Use phrase in input' }).click();

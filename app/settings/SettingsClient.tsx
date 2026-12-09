@@ -6,12 +6,24 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import {
   DIALECT_OPTIONS,
+  GCC_COUNTRY_OPTIONS,
   SUGGESTED_GOALS,
+  USER_TRACK_OPTIONS,
+  getCountryMeta,
+  getTimezoneForCountry,
   normalizeGoals,
   upsertProfile,
 } from '@/lib/services/profileService';
-import type { ArabicDialect, UserLevel, UserProfile } from '@/types/agent';
-import { Check, Plus, X, ArrowLeft, Sparkles } from 'lucide-react';
+import { useTheme } from '@/components/theme/ThemeProvider';
+import type {
+  ArabicDialect,
+  GCCCountry,
+  GCCTimezone,
+  UserLevel,
+  UserProfile,
+  UserTrack,
+} from '@/types/agent';
+import { Check, Plus, X, ArrowLeft, Sparkles, Palette } from 'lucide-react';
 
 interface SettingsClientProps {
   initialProfile: UserProfile;
@@ -52,10 +64,17 @@ export default function SettingsClient({
 }: SettingsClientProps) {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
+  const { theme, setTheme, options: themeOptions } = useTheme();
 
   const [name, setName] = useState(initialProfile.name);
   const [level, setLevel] = useState<UserLevel>(initialProfile.level);
   const [dialect, setDialect] = useState<ArabicDialect>(initialProfile.dialect);
+  const [dialectManuallyPicked, setDialectManuallyPicked] = useState(hasCompletedOnboarding);
+  const [track, setTrack] = useState<UserTrack>(initialProfile.track || 'expat');
+  const [gccCountry, setGccCountry] = useState<GCCCountry>(initialProfile.gccCountry || 'AE');
+  const [timezone, setTimezone] = useState<GCCTimezone>(
+    initialProfile.timezone || getTimezoneForCountry(initialProfile.gccCountry || 'AE')
+  );
   const [goals, setGoals] = useState<string[]>(initialProfile.goals);
   const [goalInput, setGoalInput] = useState('');
 
@@ -68,6 +87,20 @@ export default function SettingsClient({
       : 'Note: Dialect preference could not be loaded because the profiles.dialect column is not yet configured in Supabase.'
   );
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const selectedCountryMeta = getCountryMeta(gccCountry);
+
+  const handleCountryChange = (nextCountry: GCCCountry) => {
+    setGccCountry(nextCountry);
+    setTimezone(getTimezoneForCountry(nextCountry));
+    if (!hasCompletedOnboarding && !dialectManuallyPicked) {
+      if (nextCountry === 'OM') {
+        setDialect('omani');
+      } else if (nextCountry !== 'OTHER' && dialect === 'omani') {
+        setDialect('gulf');
+      }
+    }
+  };
 
   const addGoal = (rawGoal: string) => {
     const trimmed = rawGoal.trim();
@@ -99,6 +132,9 @@ export default function SettingsClient({
         email: initialProfile.email,
         level,
         dialect,
+        track,
+        gccCountry,
+        timezone,
         goals,
       });
 
@@ -137,6 +173,9 @@ export default function SettingsClient({
         email: initialProfile.email,
         level,
         dialect,
+        track,
+        gccCountry,
+        timezone,
         goals,
       });
       router.push('/dashboard');
@@ -154,18 +193,18 @@ export default function SettingsClient({
   const showOnboardingBanner = isOnboarding || !hasCompletedOnboarding;
 
   return (
-    <main className="min-h-screen bg-gray-100 py-8 px-4">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
+      <div className="max-w-2xl mx-auto space-y-6">
         {showOnboardingBanner && (
-          <div className="mb-6 bg-blue-50 border border-blue-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="surface-card bg-[var(--accent-soft)] border-[var(--accent-border)] rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-start gap-3">
-              <Sparkles className="w-6 h-6 text-blue-600 shrink-0 mt-0.5" />
+              <Sparkles className="w-6 h-6 text-[var(--accent-primary)] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <h2 className="text-base font-semibold text-blue-900">
+                <h2 className="text-base font-bold text-[var(--ink-primary)]">
                   Welcome to Kalima! Let&apos;s personalize your Arabic tutor
                 </h2>
-                <p className="text-sm text-blue-800 mt-1">
-                  Tell us your name, Arabic level, and preferred dialect so AI lessons adapt to you.
+                <p className="text-sm text-[var(--ink-secondary)] mt-1">
+                  Tell us your Gulf track, country, spoken dialect, and Arabic level so lessons adapt cleanly.
                 </p>
               </div>
             </div>
@@ -173,53 +212,60 @@ export default function SettingsClient({
               type="button"
               onClick={handleSkipOnboarding}
               disabled={saving || skipping}
-              className="text-sm font-medium text-blue-700 hover:text-blue-900 underline shrink-0 disabled:opacity-50 self-start sm:self-center"
+              className="text-sm font-semibold text-[var(--accent-primary)] underline shrink-0 disabled:opacity-50 self-start sm:self-center"
             >
-              {skipping ? 'Skipping...' : 'Skip for now'}
+              {skipping ? 'Skipping…' : 'Skip for now'}
             </button>
           </div>
         )}
 
-        <div className="bg-white rounded-xl shadow-md p-6 sm:p-8">
-          <div className="flex items-center justify-between mb-6">
+        <div className="surface-card rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+              <h1 className="text-2xl font-bold text-[var(--ink-primary)]">
                 {showOnboardingBanner ? 'Complete Your Profile' : 'Profile & Settings'}
               </h1>
-              <p className="text-sm text-gray-600 mt-1">
-                Manage your display name, skill level, spoken dialect, and learning goals.
+              <p className="text-sm text-[var(--ink-secondary)] mt-1">
+                Manage your GCC profile, Omani or Khaleeji dialect, streak timezone, and visual theme.
               </p>
             </div>
             {!isOnboarding && (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800"
+                className="inline-flex items-center text-sm font-semibold text-[var(--accent-primary)] hover:underline"
               >
-                <ArrowLeft className="w-4 h-4 mr-1" />
+                <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
                 Dashboard
               </Link>
             )}
           </div>
 
           {error && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+            <div
+              role="alert"
+              className="p-4 bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-2xl text-sm text-[var(--danger-ink)]"
+            >
               {error}
             </div>
           )}
 
           {warning && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+            <div className="p-4 bg-[var(--warning-soft)] border border-[var(--warning-border)] rounded-2xl text-sm text-[var(--warning-ink)]">
               {warning}
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 flex items-center justify-between">
-              <span className="flex items-center font-medium">
-                <Check className="w-4 h-4 mr-2" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-4 bg-[var(--success-soft)] border border-[var(--success-border)] rounded-2xl text-sm text-[var(--success-ink)] flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="flex items-center font-semibold">
+                <Check className="w-4 h-4 mr-2" aria-hidden="true" />
                 {successMessage}
               </span>
-              <Link href="/dashboard" className="text-green-900 underline font-semibold">
+              <Link href="/dashboard" className="underline font-bold">
                 Go to Dashboard
               </Link>
             </div>
@@ -229,21 +275,28 @@ export default function SettingsClient({
             {/* Name & Email */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="profile-name" className="block text-sm font-medium text-gray-700 mb-1">
-                  Display Name <span className="text-red-500">*</span>
+                <label
+                  htmlFor="profile-name"
+                  className="block text-sm font-semibold text-[var(--ink-secondary)] mb-1.5"
+                >
+                  Display Name <span className="text-[var(--danger-ink)]">*</span>
                 </label>
                 <input
                   id="profile-name"
                   type="text"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your name"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                  placeholder="Enter your name…"
+                  className="w-full px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
                   required
                 />
               </div>
               <div>
-                <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-1">
+                <label
+                  htmlFor="profile-email"
+                  className="block text-sm font-semibold text-[var(--ink-secondary)] mb-1.5"
+                >
                   Email
                 </label>
                 <input
@@ -251,14 +304,104 @@ export default function SettingsClient({
                   type="email"
                   value={initialProfile.email}
                   disabled
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                  className="w-full px-3.5 py-2.5 border border-[var(--border-default)] rounded-xl bg-[var(--bg-subtle)]/60 text-[var(--ink-muted)] cursor-not-allowed"
                 />
+              </div>
+            </div>
+
+            {/* Why are you learning? (GCC Track) */}
+            <div>
+              <span className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
+                Why are you learning?
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {USER_TRACK_OPTIONS.map((option) => {
+                  const selected = track === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setTrack(option.value)}
+                      className={`text-left p-3.5 rounded-2xl border transition-colors ${
+                        selected
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-primary)]'
+                          : 'border-[var(--border-default)] hover:border-[var(--border-strong)] bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-[var(--ink-primary)]">
+                        {option.label}
+                      </div>
+                      <div className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                        {option.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Country & Local Streak Timezone */}
+            <div>
+              <label
+                htmlFor="profile-gcc-country"
+                className="block text-sm font-semibold text-[var(--ink-secondary)] mb-1.5"
+              >
+                Country &amp; Streak Timezone
+              </label>
+              <select
+                id="profile-gcc-country"
+                value={gccCountry}
+                onChange={(e) => handleCountryChange(e.target.value as GCCCountry)}
+                className="w-full px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-sm font-medium text-[var(--ink-primary)]"
+              >
+                {GCC_COUNTRY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} — {option.timezoneLabel}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-[var(--ink-muted)] mt-1.5">
+                Daily streaks reset at midnight in {selectedCountryMeta.timezoneLabel}.
+              </p>
+            </div>
+
+            {/* Spoken Dialect */}
+            <div>
+              <span className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
+                Preferred Spoken Dialect
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {DIALECT_OPTIONS.map((option) => {
+                  const selected = dialect === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setDialect(option.value);
+                        setDialectManuallyPicked(true);
+                      }}
+                      className={`text-left p-3.5 rounded-2xl border transition-colors ${
+                        selected
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-primary)]'
+                          : 'border-[var(--border-default)] hover:border-[var(--border-strong)] bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <div className="font-bold text-sm text-[var(--ink-primary)]">
+                        {option.label}
+                      </div>
+                      <div className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                        {option.description}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Arabic Level */}
             <div>
-              <span className="block text-sm font-medium text-gray-700 mb-2">
+              <span className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
                 Arabic Proficiency Level
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -269,41 +412,18 @@ export default function SettingsClient({
                       key={option.value}
                       type="button"
                       onClick={() => setLevel(option.value)}
-                      className={`text-left p-3 rounded-lg border transition-colors ${
+                      className={`text-left p-3.5 rounded-2xl border transition-colors ${
                         selected
-                          ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
-                          : 'border-gray-200 hover:border-gray-300 bg-white'
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-primary)]'
+                          : 'border-[var(--border-default)] hover:border-[var(--border-strong)] bg-[var(--bg-subtle)]'
                       }`}
                     >
-                      <div className="font-semibold text-sm text-gray-900">{option.label}</div>
-                      <div className="text-xs text-gray-600 mt-1">{option.description}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Preferred Dialect */}
-            <div>
-              <span className="block text-sm font-medium text-gray-700 mb-2">
-                Preferred Spoken Dialect
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {DIALECT_OPTIONS.map((option) => {
-                  const selected = dialect === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setDialect(option.value)}
-                      className={`text-left p-3 rounded-lg border transition-colors ${
-                        selected
-                          ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
-                          : 'border-gray-200 hover:border-gray-300 bg-white'
-                      }`}
-                    >
-                      <div className="font-semibold text-sm text-gray-900">{option.label}</div>
-                      <div className="text-xs text-gray-600 mt-1">{option.description}</div>
+                      <div className="font-bold text-sm text-[var(--ink-primary)]">
+                        {option.label}
+                      </div>
+                      <div className="text-xs text-[var(--ink-secondary)] mt-1">
+                        {option.description}
+                      </div>
                     </button>
                   );
                 })}
@@ -312,7 +432,10 @@ export default function SettingsClient({
 
             {/* Learning Goals */}
             <div>
-              <label htmlFor="goal-input" className="block text-sm font-medium text-gray-700 mb-2">
+              <label
+                htmlFor="goal-input"
+                className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2"
+              >
                 Learning Goals
               </label>
 
@@ -321,16 +444,16 @@ export default function SettingsClient({
                   {goals.map((goal) => (
                     <span
                       key={goal}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800 font-medium"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] font-medium"
                     >
                       {goal}
                       <button
                         type="button"
                         onClick={() => removeGoal(goal)}
-                        className="text-blue-700 hover:text-blue-950 rounded-full p-0.5"
+                        className="hover:opacity-75 rounded-full p-0.5"
                         aria-label={`Remove goal ${goal}`}
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </span>
                   ))}
@@ -349,22 +472,22 @@ export default function SettingsClient({
                       addGoal(goalInput);
                     }
                   }}
-                  placeholder="Add a learning goal (e.g. Order food naturally)"
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
+                  placeholder="Add a learning goal (e.g. Order coffee in Muscat)…"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
                 />
                 <button
                   type="button"
                   onClick={() => addGoal(goalInput)}
                   disabled={!goalInput.trim()}
-                  className="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-200 disabled:opacity-50 font-medium text-sm"
+                  className="inline-flex items-center px-4 py-2.5 bg-[var(--bg-subtle)] text-[var(--ink-primary)] border border-[var(--border-default)] rounded-xl hover:border-[var(--border-strong)] disabled:opacity-50 font-semibold text-sm"
                 >
-                  <Plus className="w-4 h-4 mr-1" />
+                  <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
                   Add
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-gray-500">Suggestions:</span>
+                <span className="text-xs text-[var(--ink-muted)]">Suggestions:</span>
                 {SUGGESTED_GOALS.filter(
                   (suggestion) =>
                     !goals.some((g) => g.toLowerCase() === suggestion.toLowerCase())
@@ -373,7 +496,7 @@ export default function SettingsClient({
                     key={suggestion}
                     type="button"
                     onClick={() => addGoal(suggestion)}
-                    className="text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+                    className="text-xs px-3 py-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
                   >
                     + {suggestion}
                   </button>
@@ -381,14 +504,53 @@ export default function SettingsClient({
               </div>
             </div>
 
+            {/* Interface Theme Showcase */}
+            <div className="pt-2 border-t border-[var(--border-default)]">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink-secondary)] mb-2">
+                <Palette className="w-4 h-4 text-[var(--accent-primary)]" aria-hidden="true" />
+                Interface Theme (Live Preview)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {themeOptions.map((option) => {
+                  const selected = theme === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setTheme(option.id)}
+                      className={`text-left p-3 rounded-2xl border transition-colors ${
+                        selected
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-primary)]'
+                          : 'border-[var(--border-default)] hover:border-[var(--border-strong)] bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-[var(--ink-primary)]">
+                          {option.label}
+                        </span>
+                        <span
+                          className="w-4 h-4 rounded-full border border-[var(--border-strong)] shrink-0"
+                          style={{ backgroundColor: option.themeColor }}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div className="text-xs text-[var(--ink-muted)] mt-1">
+                        {option.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Submit Actions */}
-            <div className="pt-2 flex items-center justify-end gap-3 border-t border-gray-100">
+            <div className="pt-3 flex items-center justify-end gap-3 border-t border-[var(--border-default)]">
               {!isOnboarding && (
                 <button
                   type="button"
                   onClick={() => router.back()}
                   disabled={saving}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                  className="px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)] bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-full hover:border-[var(--border-strong)] transition-colors"
                 >
                   Back
                 </button>
@@ -396,10 +558,10 @@ export default function SettingsClient({
               <button
                 type="submit"
                 disabled={saving || skipping}
-                className="px-6 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-400"
+                className="px-6 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--accent-primary-ink)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] rounded-full transition-colors disabled:opacity-50"
               >
                 {saving
-                  ? 'Saving...'
+                  ? 'Saving…'
                   : isOnboarding
                   ? 'Save & Continue to Dashboard'
                   : 'Save Changes'}
@@ -408,6 +570,6 @@ export default function SettingsClient({
           </form>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

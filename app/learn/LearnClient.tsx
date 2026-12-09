@@ -6,9 +6,19 @@ import { useRouter } from 'next/navigation';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
+import {
+  getDialectMeta,
+  getSpeechLanguageForDialect,
+  resolvePracticeDialect,
+} from '@/lib/services/profileService';
 import type { LessonPracticeData } from '@/lib/services/curriculumService';
 import type { PersistedConversationTurn } from '@/lib/services/conversationService';
-import type { AgentResponse, AIQuotaStatus, TeachingAction } from '@/types/agent';
+import type {
+  AgentResponse,
+  AIQuotaStatus,
+  ArabicDialect,
+  TeachingAction,
+} from '@/types/agent';
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +36,7 @@ import {
 interface LearnClientProps {
   practiceData: LessonPracticeData;
   speechLang: string;
+  profileDialect?: ArabicDialect;
   initialTurns?: PersistedConversationTurn[];
   initialQuota?: AIQuotaStatus | null;
 }
@@ -74,16 +85,17 @@ interface CompletionSummary {
 }
 
 const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
-  explain: 'bg-blue-100 text-blue-800',
-  correct: 'bg-amber-100 text-amber-800',
-  encourage: 'bg-green-100 text-green-800',
-  challenge: 'bg-purple-100 text-purple-800',
-  suggest: 'bg-indigo-100 text-indigo-800',
+  explain: 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]',
+  correct: 'bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-border)]',
+  encourage: 'bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)]',
+  challenge: 'bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)]',
+  suggest: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]',
 };
 
 export default function LearnClient({
   practiceData,
   speechLang,
+  profileDialect = 'gulf',
   initialTurns = [],
   initialQuota = null,
 }: LearnClientProps) {
@@ -100,6 +112,7 @@ export default function LearnClient({
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [showHarakat, setShowHarakat] = useState(true);
   const [showEnglish, setShowEnglish] = useState(true);
   const [showTransliteration, setShowTransliteration] = useState(true);
 
@@ -111,7 +124,6 @@ export default function LearnClient({
   const [isCompleting, setIsCompleting] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<CompletionSummary | null>(null);
 
-  // Sync state when navigating to a different lesson
   useEffect(() => {
     setCurrentItemIndex(0);
     setTurnsByItem(buildTurnsByItem(initialTurns));
@@ -135,6 +147,20 @@ export default function LearnClient({
   );
   const isLastItem = currentItemIndex === items.length - 1;
   const canCompleteLesson = practicedTurnCount >= 1;
+
+  const activeDialect = resolvePracticeDialect({
+    itemDialect: currentItem?.dialect,
+    curriculumDialectScope: lesson.curriculum_dialect_scope,
+    profileDialect,
+  });
+  const activeDialectMeta = getDialectMeta(activeDialect);
+  const activeSpeechLang = getSpeechLanguageForDialect(activeDialect) || speechLang;
+
+  const displayedArabic =
+    showHarakat && currentItem?.content_arabic_vocalized
+      ? currentItem.content_arabic_vocalized
+      : currentItem?.content_arabic || '';
+  const ttsArabic = currentItem?.content_arabic_vocalized || currentItem?.content_arabic || '';
 
   const handleRecordingComplete = (blob: Blob) => {
     setLastAudio(blob);
@@ -309,65 +335,71 @@ export default function LearnClient({
 
   if (completionSummary) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 py-10 px-4 flex items-center justify-center">
-        <div className="max-w-lg w-full bg-white rounded-2xl shadow-xl p-8 text-center">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-green-100 text-green-600 flex items-center justify-center">
-            <Award className="w-8 h-8" />
+      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-10 px-4 flex items-center justify-center">
+        <div className="max-w-lg w-full surface-card rounded-3xl p-7 sm:p-8 text-center space-y-5">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)] flex items-center justify-center">
+            <Award className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            {completionSummary.curriculumCompleted
-              ? 'Curriculum Completed! 🎉'
-              : 'Lesson Completed!'}
-          </h1>
-          <p className="text-gray-600 mt-1">{lesson.title}</p>
+          <div>
+            <h1 className="text-2xl font-bold text-[var(--ink-primary)]">
+              {completionSummary.curriculumCompleted
+                ? 'Curriculum Completed! 🎉'
+                : 'Lesson Completed!'}
+            </h1>
+            <p className="text-sm text-[var(--ink-secondary)] mt-1">{lesson.title}</p>
+          </div>
 
-          <div className="grid grid-cols-2 gap-4 my-6">
-            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-              <div className="text-xs uppercase text-gray-500 font-semibold">Best Score</div>
-              <div className="text-2xl font-bold text-blue-700 mt-1">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-[var(--bg-subtle)] rounded-2xl p-4 border border-[var(--border-default)]">
+              <div className="text-xs uppercase text-[var(--ink-muted)] font-semibold">
+                Best Score
+              </div>
+              <div className="text-2xl font-bold text-[var(--accent-primary)] tabular-nums mt-1">
                 {completionSummary.bestScore !== null
                   ? `${Math.round(completionSummary.bestScore * 100)}%`
                   : 'Text Practice'}
               </div>
             </div>
-            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-              <div className="text-xs uppercase text-gray-500 font-semibold">Total Turns</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">
+            <div className="bg-[var(--bg-subtle)] rounded-2xl p-4 border border-[var(--border-default)]">
+              <div className="text-xs uppercase text-[var(--ink-muted)] font-semibold">
+                Total Turns
+              </div>
+              <div className="text-2xl font-bold text-[var(--ink-primary)] tabular-nums mt-1">
                 {completionSummary.attempts}
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 pt-1">
             {completionSummary.nextLessonId && enrollmentId && (
               <Link
                 href={`/learn?lessonId=${completionSummary.nextLessonId}&enrollmentId=${enrollmentId}`}
-                className="w-full inline-flex items-center justify-center px-5 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+                className="w-full inline-flex items-center justify-center px-5 py-3 min-h-[46px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold rounded-full transition-colors"
               >
                 Continue to Next Lesson
                 {completionSummary.nextLessonTitle
                   ? `: ${completionSummary.nextLessonTitle}`
                   : ''}
-                <ArrowRight className="w-4 h-4 ml-2" />
+                <ArrowRight className="w-4 h-4 ml-2" aria-hidden="true" />
               </Link>
             )}
             {lesson.curriculum_id && (
               <Link
                 href={`/curricula/${lesson.curriculum_id}`}
-                className="w-full inline-flex items-center justify-center px-5 py-2.5 bg-gray-100 text-gray-800 font-semibold rounded-lg hover:bg-gray-200 transition-colors"
+                className="w-full inline-flex items-center justify-center px-5 py-3 min-h-[44px] bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold rounded-full hover:border-[var(--border-strong)] transition-colors"
               >
                 Back to {lesson.curriculum_name}
               </Link>
             )}
             <Link
               href="/dashboard"
-              className="text-sm font-medium text-blue-600 hover:text-blue-800 mt-1"
+              className="text-sm font-semibold text-[var(--accent-primary)] hover:underline mt-1"
             >
               Go to Dashboard
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -377,45 +409,53 @@ export default function LearnClient({
       ? latestTurn.agent.nextPrompts
       : latestTurn?.agent.suggestedTopics || [];
 
-  const progressPct = items.length > 0 ? Math.round(((currentItemIndex + 1) / items.length) * 100) : 0;
+  const progressPct =
+    items.length > 0 ? Math.round(((currentItemIndex + 1) / items.length) * 100) : 0;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 py-8 px-4">
-      <div className="max-w-2xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl shadow-xl p-6 sm:p-8">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-5 sm:py-8 px-4 pb-12">
+      <div className="max-w-2xl mx-auto surface-card rounded-3xl p-5 sm:p-8 space-y-5">
         {/* Lesson Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            {lesson.curriculum_id ? (
-              <Link
-                href={`/curricula/${lesson.curriculum_id}`}
-                className="text-xs font-semibold uppercase tracking-wide text-blue-600 hover:underline"
-              >
-                {lesson.curriculum_name}
-              </Link>
-            ) : (
-              <span className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-                {lesson.curriculum_name}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {lesson.curriculum_id ? (
+                <Link
+                  href={`/curricula/${lesson.curriculum_id}`}
+                  className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)] hover:underline"
+                >
+                  {lesson.curriculum_name}
+                </Link>
+              ) : (
+                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+                  {lesson.curriculum_name}
+                </span>
+              )}
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)]">
+                {activeDialectMeta.shortLabel}
               </span>
+            </div>
+            <h1 className="text-2xl font-bold text-[var(--ink-primary)]">{lesson.title}</h1>
+            {lesson.objective && (
+              <p className="text-sm text-[var(--ink-secondary)]">{lesson.objective}</p>
             )}
-            <h1 className="text-2xl font-bold text-gray-900">{lesson.title}</h1>
-            {lesson.objective && <p className="text-sm text-gray-600 mt-0.5">{lesson.objective}</p>}
           </div>
           {progress?.best_score !== null && progress?.best_score !== undefined && (
-            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-green-100 text-green-800">
+            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)] tabular-nums">
               Best Score: {Math.round(progress.best_score * 100)}%
             </span>
           )}
         </div>
 
         {/* Item Progress Bar */}
-        <div className="mb-6">
-          <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-500 mb-1">
-            <span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
+            <span className="font-semibold text-[var(--ink-secondary)]">
               Phrase {currentItemIndex + 1} of {items.length}
             </span>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {quota && (
-                <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] font-semibold">
                   AI turns left today: {quota.remaining}/{quota.limit}
                 </span>
               )}
@@ -425,41 +465,52 @@ export default function LearnClient({
                   type="button"
                   onClick={handleClearChat}
                   disabled={isClearingChat}
-                  className="inline-flex items-center gap-1 text-gray-500 hover:text-red-600 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--danger-ink)] disabled:opacity-50"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>{isClearingChat ? 'Clearing...' : 'Clear Chat'}</span>
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  <span>{isClearingChat ? 'Clearing…' : 'Clear Chat'}</span>
                 </button>
               )}
             </div>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
+          <div className="w-full bg-[var(--bg-subtle)] rounded-full h-2 overflow-hidden">
             <div
-              className="bg-blue-600 h-2 rounded-full transition-all"
-              style={{ width: `${progressPct}%` }}
+              className="h-2 rounded-full transition-[width] duration-300"
+              style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent-primary)' }}
             />
           </div>
         </div>
 
         {/* Active Prompt Card */}
-        <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-5 text-center">
-          <p className="text-3xl sm:text-4xl text-gray-900 font-arabic mb-3" dir="rtl">
-            {currentItem.content_arabic}
+        <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 sm:p-6 text-center space-y-3">
+          <p className="text-3xl sm:text-4xl text-[var(--ink-primary)] font-arabic font-semibold leading-relaxed" dir="rtl">
+            {displayedArabic}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <ArabicSpeakButton
-              text={currentItem.content_arabic}
-              lang={speechLang}
+              text={ttsArabic}
+              audioUrl={currentItem.audio_url}
+              lang={activeSpeechLang}
               label="Listen"
             />
+            {currentItem.content_arabic_vocalized && (
+              <button
+                type="button"
+                onClick={() => setShowHarakat((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+              >
+                {showHarakat ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                {showHarakat ? 'Hide Harakat' : 'Show Harakat'}
+              </button>
+            )}
             {currentItem.content_english && (
               <button
                 type="button"
                 onClick={() => setShowEnglish((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:bg-gray-100"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
-                {showEnglish ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {showEnglish ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
                 {showEnglish ? 'Hide English' : 'Show English'}
               </button>
             )}
@@ -467,7 +518,7 @@ export default function LearnClient({
               <button
                 type="button"
                 onClick={() => setShowTransliteration((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-700 hover:bg-gray-100"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
                 {showTransliteration ? 'Hide Pronunciation' : 'Show Pronunciation'}
               </button>
@@ -475,20 +526,29 @@ export default function LearnClient({
           </div>
 
           {showEnglish && currentItem.content_english && (
-            <p className="text-base text-gray-700 font-medium">{currentItem.content_english}</p>
+            <p className="text-base text-[var(--ink-primary)] font-semibold">
+              {currentItem.content_english}
+            </p>
           )}
           {showTransliteration && currentItem.content_transliteration && (
-            <p className="text-sm text-gray-500 italic mt-1">
+            <p className="text-sm text-[var(--ink-muted)] italic">
               {currentItem.content_transliteration}
             </p>
+          )}
+
+          {currentItem.cultural_note && (
+            <div className="mt-2 rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-3.5 py-2 text-xs text-[var(--accent-secondary-ink)] text-left leading-relaxed">
+              <span className="font-semibold">Cultural note:</span> {currentItem.cultural_note}
+            </div>
           )}
         </div>
 
         {/* Practice Composer */}
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3">
           <div className="flex gap-2">
             <input
               type="text"
+              aria-label="Practice response input"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
@@ -497,16 +557,16 @@ export default function LearnClient({
                   sendTurn(inputText, lastAudio);
                 }
               }}
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
               placeholder="اكتب ردك بالعربية أو استخدم الميكروفون"
             />
             <button
               type="button"
               onClick={() => sendTurn(inputText, lastAudio)}
               disabled={isAgentReplying || (!inputText.trim() && !lastAudio)}
-              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
+              className="inline-flex items-center px-4 py-2.5 min-h-[44px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
             >
-              <Send className="w-4 h-4 mr-1.5" />
+              <Send className="w-4 h-4 mr-1.5" aria-hidden="true" />
               Send
             </button>
           </div>
@@ -519,19 +579,19 @@ export default function LearnClient({
               recordedAudio={lastAudio}
               onDiscardRecording={() => setLastAudio(null)}
               expectedText={currentItem.content_arabic}
-              language={speechLang}
+              language={activeSpeechLang}
             />
             {lastAudio && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
-                <Mic className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)] tabular-nums">
+                <Mic className="w-3.5 h-3.5" aria-hidden="true" />
                 Audio attached ({Math.max(1, Math.round(lastAudio.size / 1024))} KB)
                 <button
                   type="button"
                   onClick={() => setLastAudio(null)}
-                  className="hover:text-emerald-950"
+                  className="hover:opacity-75"
                   aria-label="Discard attached audio"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </span>
             )}
@@ -540,9 +600,9 @@ export default function LearnClient({
 
         {/* Suggested Reply Prompts */}
         {promptSuggestions.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-500 inline-flex items-center">
-              <Sparkles className="w-3.5 h-3.5 mr-1 text-amber-500" />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-[var(--ink-muted)] inline-flex items-center">
+              <Sparkles className="w-3.5 h-3.5 mr-1 text-[var(--accent-secondary)]" aria-hidden="true" />
               Try replying:
             </span>
             {promptSuggestions.map((prompt, idx) => (
@@ -550,7 +610,7 @@ export default function LearnClient({
                 key={idx}
                 type="button"
                 onClick={() => setInputText(prompt)}
-                className="text-xs px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition-colors font-arabic"
+                className="text-xs px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
               >
                 {prompt}
               </button>
@@ -559,53 +619,58 @@ export default function LearnClient({
         )}
 
         {isAgentReplying && (
-          <p className="text-sm text-gray-500 text-center my-3">AI tutor is replying...</p>
+          <p className="text-sm text-[var(--ink-muted)] text-center" aria-live="polite">
+            AI tutor is replying…
+          </p>
         )}
         {error && (
-          <div className="my-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <div
+            role="alert"
+            className="p-3.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] rounded-xl text-sm text-[var(--danger-ink)]"
+          >
             {error}
           </div>
         )}
 
         {/* Conversation History */}
         {conversationHistory.length > 0 && (
-          <div className="mt-5 space-y-4 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-4 max-h-96 overflow-y-auto pr-1 pt-2 border-t border-[var(--border-default)]">
             {conversationHistory.map((turn, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex justify-end">
-                  <div className="bg-blue-600 text-white rounded-2xl rounded-br-sm px-4 py-2 max-w-[85%] text-sm">
+                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[85%] text-sm">
                     <p className="font-arabic">{turn.user.text}</p>
                     {turn.user.hasAudio && (
-                      <span className="block text-[11px] text-blue-100 mt-0.5">
+                      <span className="block text-[11px] opacity-80 mt-0.5">
                         Voice recording analyzed
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-gray-100 border border-gray-200 rounded-2xl rounded-bl-sm p-4 space-y-2">
+                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-base text-gray-900 font-arabic font-medium" dir="rtl">
+                    <p className="text-base text-[var(--ink-primary)] font-arabic font-semibold" dir="rtl">
                       {turn.agent.response}
                     </p>
                     <ArabicSpeakButton
                       text={turn.agent.response}
-                      lang={speechLang}
+                      lang={activeSpeechLang}
                       label="Listen"
                     />
                   </div>
 
                   {turn.agent.translation && (
-                    <p className="text-sm text-gray-600">{turn.agent.translation}</p>
+                    <p className="text-sm text-[var(--ink-secondary)]">{turn.agent.translation}</p>
                   )}
 
                   {turn.agent.teaching && turn.agent.teaching.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       {turn.agent.teaching.map((tip, tIdx) => (
-                        <div key={tIdx} className="flex items-start gap-2 text-xs text-gray-700">
+                        <div key={tIdx} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
                           <span
-                            className={`px-2 py-0.5 rounded font-semibold capitalize shrink-0 ${
-                              TEACHING_BADGE_STYLES[tip.type] || 'bg-gray-200 text-gray-800'
+                            className={`px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
+                              TEACHING_BADGE_STYLES[tip.type] || 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
                             }`}
                           >
                             {tip.type}
@@ -626,30 +691,30 @@ export default function LearnClient({
         )}
 
         {/* Item Navigation & Lesson Completion */}
-        <div className="mt-6 pt-4 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="pt-4 border-t border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <button
             type="button"
             onClick={handlePreviousItem}
             disabled={currentItemIndex === 0}
-            className="inline-flex items-center text-sm font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
+            className="inline-flex items-center text-sm font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] disabled:opacity-40"
           >
-            <ArrowLeft className="w-4 h-4 mr-1.5" />
+            <ArrowLeft className="w-4 h-4 mr-1.5" aria-hidden="true" />
             Previous Phrase
           </button>
 
           {isLastItem ? (
-            <div className="flex flex-col sm:items-end gap-1">
+            <div className="flex flex-col sm:items-end gap-1.5">
               <button
                 type="button"
                 onClick={handleCompleteLesson}
                 disabled={isCompleting || !canCompleteLesson}
-                className="inline-flex items-center justify-center bg-green-600 text-white font-semibold py-2.5 px-5 rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:text-gray-600 transition-colors"
+                className="inline-flex items-center justify-center bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold py-2.5 px-5 min-h-[44px] rounded-full transition-colors touch-manipulation"
               >
-                <Check className="w-4 h-4 mr-2" />
-                {isCompleting ? 'Completing...' : 'Complete Lesson'}
+                <Check className="w-4 h-4 mr-2" aria-hidden="true" />
+                {isCompleting ? 'Completing…' : 'Complete Lesson'}
               </button>
               {!canCompleteLesson && (
-                <span className="text-xs text-amber-700">
+                <span className="text-xs text-[var(--warning-ink)]">
                   Practice at least 1 spoken or typed turn to unlock completion.
                 </span>
               )}
@@ -658,14 +723,14 @@ export default function LearnClient({
             <button
               type="button"
               onClick={handleNextItem}
-              className="inline-flex items-center justify-center px-4 py-2 bg-blue-50 text-blue-700 font-semibold rounded-lg hover:bg-blue-100 transition-colors text-sm"
+              className="inline-flex items-center justify-center px-5 py-2.5 min-h-[42px] bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] font-semibold rounded-full hover:opacity-90 transition-opacity text-sm"
             >
               Next Phrase
-              <ArrowRight className="w-4 h-4 ml-1.5" />
+              <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }

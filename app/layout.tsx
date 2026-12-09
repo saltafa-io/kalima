@@ -1,7 +1,15 @@
 import type { Metadata } from 'next';
-import { Noto_Sans_Arabic } from 'next/font/google';
+import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import UserMenu from '@/components/auth/UserMenu';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans-ui',
+  display: 'swap',
+});
 
 const notoArabic = Noto_Sans_Arabic({
   subsets: ['arabic'],
@@ -16,16 +24,34 @@ export const metadata: Metadata = {
     'Mobile-first spoken Gulf (Khaleeji) and Omani Arabic practice for GCC expats and visitors.',
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('kalima.theme');var ok=t==='editorial'||t==='studio'||t==='utility';var id=ok?t:'editorial';var r=document.documentElement;r.dataset.theme=id;r.style.colorScheme=id==='studio'?'dark':'light';}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={notoArabic.variable}>
-      <body className="relative antialiased">
-        <UserMenu />
-        <main>{children}</main>
+    <html
+      lang="en"
+      data-theme="editorial"
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${notoArabic.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="relative antialiased bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-hidden">
+        <ThemeProvider>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--accent-primary)] focus:text-[var(--accent-primary-ink)]"
+          >
+            Skip to main content
+          </a>
+          <UserMenu />
+          <main id="main-content">{children}</main>
+        </ThemeProvider>
       </body>
     </html>
   );

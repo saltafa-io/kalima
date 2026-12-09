@@ -1,13 +1,27 @@
 import { DEMO_SCENARIOS, buildDemoResponse } from './demoResponder';
 
 describe('demoResponder', () => {
-  it('provides starter scenarios with Arabic, English, and transliteration', () => {
-    expect(DEMO_SCENARIOS.length).toBeGreaterThanOrEqual(3);
+  it('provides starter scenarios with vocalized Arabic, cultural notes, and Omani/Office packs', () => {
+    expect(DEMO_SCENARIOS.length).toBeGreaterThanOrEqual(5);
+    expect(DEMO_SCENARIOS.some((s) => s.id === 'omani-greeting')).toBe(true);
+    expect(DEMO_SCENARIOS.some((s) => s.id === 'gcc-office')).toBe(true);
     for (const scenario of DEMO_SCENARIOS) {
       expect(scenario.arabic).toBeTruthy();
+      expect(scenario.arabicVocalized).toBeTruthy();
       expect(scenario.english).toBeTruthy();
       expect(scenario.transliteration).toBeTruthy();
+      expect(scenario.culturalNote).toBeTruthy();
     }
+  });
+
+  it('handles Omani greeting and GCC office replies accurately', () => {
+    const omani = buildDemoResponse('هلا والله، مو أخبارك؟');
+    expect(omani.response).toContain('مسقط');
+    expect(omani.teaching[0].type).toBe('encourage');
+
+    const office = buildDemoResponse('عندنا اجتماع الساعة عشرة.');
+    expect(office.response).toContain('قهوة');
+    expect(office.teaching[0].type).toBe('explain');
   });
 
   it('returns greeting response, translation, teaching tip, and nextPrompts for مرحبا', () => {

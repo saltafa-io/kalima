@@ -58,17 +58,23 @@ export class ArabicAIAgent {
 
   private async getSystemPrompt(): Promise<string> {
     const { role, teachingStyle, traits } = this.config.personality;
-    const { userLevel, dialect, userGoals, lessonTopic, focusArea } = this.context;
+    const { userLevel, dialect, track, gccCountry, userGoals, lessonTopic, focusArea } = this.context;
     const dialectMeta = getDialectMeta(dialect);
     const goalsLine =
       userGoals && userGoals.length > 0
         ? `The student's learning goals are: ${userGoals.join(', ')}.`
         : '';
+    const learnerContext = track
+      ? `Learner context: ${
+          track === 'visitor' ? 'Short-term GCC visitor / traveler' : 'GCC expat / resident & workplace speaker'
+        }${gccCountry && gccCountry !== 'OTHER' ? ` based in ${gccCountry}` : ''}.`
+      : '';
 
     return `You are an Arabic language ${role}, teaching with a ${teachingStyle} style.
 Your traits: ${traits.join(', ')}.
 The student's level is: ${userLevel}.
 Target Arabic variety: ${dialectMeta.label}.
+${learnerContext}
 ${goalsLine}
 The current lesson is "${lessonTopic || 'General Conversation'}".
 The learning objective for this lesson is: "${focusArea || 'Practice speaking freely'}".

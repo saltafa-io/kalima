@@ -4,11 +4,12 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 ## Features
 
-- **Google OAuth & Onboarding**: PKCE OAuth via Supabase SSR (`@supabase/ssr`), first-time profile setup (display name, proficiency level, preferred Arabic dialect, learning goals), and `/settings` preferences management.
-- **Curricula & Syllabus Review**: Browse, search, filter, and enroll in structured curricula (`/curricula`), inspect lesson-by-lesson scores and attempts (`/curricula/[curriculumId]`), and review completed lessons.
-- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with English meanings and transliteration, Arabic audio playback (`window.speechSynthesis` + OpenAI TTS fallback via `/api/tts`), multi-turn AI tutor replies (`translation`, `teaching` actions, starter prompts), and Arabic-aware pronunciation scoring.
-- **Interactive Unauthenticated Demo (`/demo`) & Waitlist (`/api/waitlist`)**: Try starter Arabic phrases, voice recording with self-playback preview, and simulated tutor feedback without signing in (`/api/demo`), or join the beta waitlist from the landing page.
-- **Progress Dashboard (`/dashboard`)**: Displays streaks, recent completed lessons, and curriculum completion bars via Supabase Postgres RPCs.
+- **Google OAuth & Onboarding**: PKCE OAuth via Supabase SSR (`@supabase/ssr`), GCC-focused setup (`visitor | expat` track, GCC country & midnight streak timezone, `gulf` / `omani` / `msa` / `egyptian` / `levantine` dialect, proficiency level, learning goals), and `/settings` preferences management.
+- **Curricula & Syllabus Review**: Browse, filter by GCC focus (`All Tracks`, `Visitor`, `Expat`, `Omani`, `Gulf`, `Signs & Menus`) and level, enroll in structured starter tracks (`/curricula`), inspect lesson-by-lesson scores (`/curricula/[curriculumId]`), and review completed lessons.
+- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with a live **Harakat (`تشْكِيل`)** toggle, English meanings, transliteration, cultural usage notes, audio playback (cached CDN `audio_url` -> browser `SpeechSynthesis` -> `/api/tts` fallback), persisted multi-turn AI tutor replies, daily quota tracking, and Arabic-aware pronunciation scoring.
+- **Live 3-Theme Mobile-First Shell**: Sticky top header + mobile bottom tab bar (`Today`, `Tracks`, `Sandbox`, `Profile`) with a live header theme switcher (`Warm Editorial`, `Night Studio`, `Crisp Utility`) persisted in `localStorage`.
+- **Interactive Landing Deck & Public Demo (`/`, `/demo`)**: Try interactive GCC, Omani, Expat, and Workplace phrases right on `/` or open `/demo` for multi-turn simulated voice/text tutor feedback without signing in, or join the beta waitlist (`/api/waitlist`).
+- **Progress Dashboard (`/dashboard`)**: Displays GCC local-timezone streaks, recent completed lessons formatted with `Intl.DateTimeFormat`, and curriculum completion bars via Supabase Postgres RPCs.
 
 ## Tech Stack
 

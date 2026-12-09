@@ -16,7 +16,7 @@ import {
   getProfile,
   getSpeechLanguageForDialect,
 } from '@/lib/services/profileService';
-import type { AIQuotaStatus } from '@/types/agent';
+import type { AIQuotaStatus, ArabicDialect } from '@/types/agent';
 import LearnClient from './LearnClient';
 
 export const dynamic = 'force-dynamic';
@@ -51,9 +51,11 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
   const enrollmentId = firstParam(resolved.enrollmentId);
   const legacyLessonsParam = firstParam(resolved.lessons);
 
-  let speechLang = 'ar-SA';
+  let profileDialect: ArabicDialect = 'gulf';
+  let speechLang = 'ar-AE';
   try {
     const { profile } = await getProfile(supabase, user);
+    profileDialect = profile.dialect;
     speechLang = getSpeechLanguageForDialect(profile.dialect);
   } catch (err) {
     console.warn('Could not load dialect preference:', err);
@@ -86,7 +88,6 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
     loadError = 'Invalid lesson identifier.';
   }
 
-  // Backward-compatible fallback for legacy ?lessons=[...] URLs when no DB items loaded
   if ((!practiceData || practiceData.items.length === 0) && legacyLessonsParam) {
     try {
       const decoded = JSON.parse(legacyLessonsParam);
@@ -123,28 +124,30 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
 
   if (!practiceData || practiceData.items.length === 0) {
     return (
-      <main className="min-h-screen bg-gradient-to-br from-blue-600 to-purple-700 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-xl shadow-xl p-8 text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-3">No Lesson Content Available</h1>
-          <p className="text-sm text-gray-600 mb-6">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4">
+        <div className="max-w-md w-full surface-card rounded-3xl p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">
+            No Lesson Content Available
+          </h1>
+          <p className="text-sm text-[var(--ink-secondary)]">
             {loadError || 'Choose a curriculum or continue from your dashboard to start practicing.'}
           </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             <Link
               href="/dashboard"
-              className="px-4 py-2 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700"
+              className="px-5 py-2.5 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold rounded-full transition-colors"
             >
               Go to Dashboard
             </Link>
             <Link
               href="/curricula"
-              className="px-4 py-2 bg-gray-100 text-gray-800 font-semibold rounded-lg hover:bg-gray-200"
+              className="px-5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold rounded-full hover:border-[var(--border-strong)] transition-colors"
             >
               Browse Curricula
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -152,6 +155,7 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
     <LearnClient
       practiceData={practiceData}
       speechLang={speechLang}
+      profileDialect={profileDialect}
       initialTurns={initialTurns}
       initialQuota={initialQuota}
     />

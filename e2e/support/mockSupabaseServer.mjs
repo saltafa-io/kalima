@@ -10,7 +10,10 @@ const PERSONAS = {
     email: 'newlearner@kalima.test',
     fullName: 'New Learner',
     initialLevel: null,
-    initialDialect: 'msa',
+    initialDialect: 'gulf',
+    initialTrack: 'expat',
+    initialGccCountry: 'AE',
+    initialTimezone: 'Asia/Dubai',
     initialGoals: [],
   },
   'e2e-onboarded-user': {
@@ -18,7 +21,10 @@ const PERSONAS = {
     email: 'nora@kalima.test',
     fullName: 'Nora Hassan',
     initialLevel: 'beginner',
-    initialDialect: 'msa',
+    initialDialect: 'gulf',
+    initialTrack: 'expat',
+    initialGccCountry: 'AE',
+    initialTimezone: 'Asia/Dubai',
     initialGoals: ['Travel & everyday conversation'],
   },
 };
@@ -26,17 +32,51 @@ const PERSONAS = {
 const SEED_CURRICULA = [
   {
     id: '00000000-0000-4000-9000-000000000001',
+    slug: 'everyday-arabic-basics',
     name: 'Everyday Arabic Basics',
     description: 'Master greetings, introductions, and polite everyday phrases.',
     target_level: 'beginner',
+    dialect_scope: 'gcc_shared',
+    audience_track: 'visitor',
+    order_index: 1,
+    is_active: true,
     created_at: '2026-01-01T00:00:00.000Z',
   },
   {
     id: '00000000-0000-4000-9000-000000000002',
+    slug: 'levantine-cafe-conversation',
     name: 'Levantine Cafe Conversation',
     description: 'Order coffee, chat naturally, and handle bills in Levantine Arabic.',
     target_level: 'intermediate',
+    dialect_scope: 'gulf',
+    audience_track: 'expat',
+    order_index: 2,
+    is_active: true,
     created_at: '2026-01-02T00:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000003',
+    slug: 'omani-everyday',
+    name: 'Everyday Omani Arabic',
+    description: 'Warm Muscat greetings, Omani daily expressions, and Muttrah souq phrases.',
+    target_level: 'beginner',
+    dialect_scope: 'omani',
+    audience_track: 'both',
+    order_index: 3,
+    is_active: true,
+    created_at: '2026-01-03T00:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000099',
+    slug: null,
+    name: 'Hidden Legacy MSA Track',
+    description: 'Archived placeholder curriculum.',
+    target_level: 'beginner',
+    dialect_scope: 'msa_bridge',
+    audience_track: 'both',
+    order_index: 99,
+    is_active: false,
+    created_at: '2026-01-04T00:00:00.000Z',
   },
 ];
 
@@ -65,6 +105,14 @@ const SEED_LESSONS = [
     objective: 'Ask for tea or coffee naturally.',
     created_at: '2026-01-02T00:00:00.000Z',
   },
+  {
+    id: '00000000-0000-4000-9100-000000000004',
+    curriculum_id: '00000000-0000-4000-9000-000000000003',
+    order: 1,
+    title: 'Muscat Greetings & Politeness',
+    objective: 'Start natural Omani small talk warmly.',
+    created_at: '2026-01-03T00:00:00.000Z',
+  },
 ];
 
 const SEED_LESSON_ITEMS = [
@@ -73,8 +121,12 @@ const SEED_LESSON_ITEMS = [
     lesson_id: '00000000-0000-4000-9100-000000000001',
     order: 1,
     content_arabic: 'مرحبا',
+    content_arabic_vocalized: 'مَرْحَبًا',
     content_english: 'Hello',
     content_transliteration: 'Marhaban',
+    dialect: 'shared',
+    audio_url: null,
+    cultural_note: 'Warm, friendly welcome used across the GCC.',
     created_at: '2026-01-01T00:00:00.000Z',
   },
   {
@@ -82,8 +134,12 @@ const SEED_LESSON_ITEMS = [
     lesson_id: '00000000-0000-4000-9100-000000000001',
     order: 2,
     content_arabic: 'كيف الحال',
+    content_arabic_vocalized: 'كَيْفَ الْحَال',
     content_english: 'How are you?',
     content_transliteration: 'Kayf al-hal?',
+    dialect: 'shared',
+    audio_url: null,
+    cultural_note: 'Follow up with a relaxed greeting before asking about plans.',
     created_at: '2026-01-01T00:00:00.000Z',
   },
   {
@@ -91,8 +147,12 @@ const SEED_LESSON_ITEMS = [
     lesson_id: '00000000-0000-4000-9100-000000000002',
     order: 1,
     content_arabic: 'شكرا',
+    content_arabic_vocalized: 'شُكْرًا',
     content_english: 'Thank you',
     content_transliteration: 'Shukran',
+    dialect: 'shared',
+    audio_url: null,
+    cultural_note: 'Pair with Ya‘tik al-afiyah for extra warmth.',
     created_at: '2026-01-01T00:00:00.000Z',
   },
   {
@@ -100,9 +160,26 @@ const SEED_LESSON_ITEMS = [
     lesson_id: '00000000-0000-4000-9100-000000000003',
     order: 1,
     content_arabic: 'ممكن قهوة لو سمحت',
+    content_arabic_vocalized: 'مُمْكِنْ قَهْوَة لَوْ سَمَحْت',
     content_english: 'Could I have a coffee, please?',
     content_transliteration: 'Mumkin qahwa law samaht?',
+    dialect: 'gulf',
+    audio_url: null,
+    cultural_note: 'Everyday café ordering across Gulf coffee spots.',
     created_at: '2026-01-02T00:00:00.000Z',
+  },
+  {
+    id: '00000000-0000-4000-9200-000000000005',
+    lesson_id: '00000000-0000-4000-9100-000000000004',
+    order: 1,
+    content_arabic: 'مو أخبارك؟',
+    content_arabic_vocalized: 'مُو أَخْبَارَك؟',
+    content_english: 'How are things?',
+    content_transliteration: 'Mo akhbarak?',
+    dialect: 'omani',
+    audio_url: null,
+    cultural_note: 'Signature Muscat & Omani warm greeting.',
+    created_at: '2026-01-03T00:00:00.000Z',
   },
 ];
 
@@ -113,6 +190,9 @@ function createInitialState() {
     email: persona.email,
     level: persona.initialLevel,
     dialect: persona.initialDialect,
+    track: persona.initialTrack,
+    gcc_country: persona.initialGccCountry,
+    timezone: persona.initialTimezone,
     goals: [...persona.initialGoals],
     created_at: '2026-01-01T00:00:00.000Z',
   }));
@@ -234,13 +314,25 @@ function applyOrderAndLimit(rows, searchParams) {
   const result = [...rows];
   const orderParam = searchParams.get('order');
   if (orderParam) {
-    const [column, direction = 'asc'] = orderParam.split('.');
-    const dir = direction === 'desc' ? -1 : 1;
+    const clauses = orderParam
+      .split(',')
+      .map((part) => {
+        const [column, direction = 'asc'] = part.trim().split('.');
+        return { column, dir: direction === 'desc' ? -1 : 1 };
+      })
+      .filter((c) => c.column);
+
     result.sort((a, b) => {
-      const av = a[column];
-      const bv = b[column];
-      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
-      return String(av ?? '').localeCompare(String(bv ?? '')) * dir;
+      for (const { column, dir } of clauses) {
+        const av = a[column];
+        const bv = b[column];
+        const cmp =
+          typeof av === 'number' && typeof bv === 'number'
+            ? av - bv
+            : String(av ?? '').localeCompare(String(bv ?? ''));
+        if (cmp !== 0) return cmp * dir;
+      }
+      return 0;
     });
   }
   const limitParam = searchParams.get('limit');
@@ -273,10 +365,27 @@ function computeDashboardData(state, userId) {
     });
 }
 
+function toLocalDayKey(isoOrDate, timeZone) {
+  const d = typeof isoOrDate === 'string' || typeof isoOrDate === 'number' ? new Date(isoOrDate) : isoOrDate;
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
 function computeActivityStats(state, requestedUserId, callerId) {
   if (!callerId || requestedUserId !== callerId) {
     return [{ current_streak: 0, recent_lessons: [] }];
   }
+
+  const profile = state.profiles.find((p) => p.id === callerId);
+  const userTz = profile?.timezone || 'Asia/Dubai';
 
   const ownedEnrollmentIds = new Set(
     state.user_enrollments.filter((e) => e.user_id === callerId).map((e) => e.id)
@@ -289,7 +398,7 @@ function computeActivityStats(state, requestedUserId, callerId) {
       return {
         title: lesson?.title || 'Lesson',
         completed_at: p.completed_at,
-        day: p.completed_at.slice(0, 10),
+        day: toLocalDayKey(p.completed_at, userTz),
       };
     })
     .sort((a, b) => b.completed_at.localeCompare(a.completed_at));
@@ -297,13 +406,13 @@ function computeActivityStats(state, requestedUserId, callerId) {
   const distinctDays = Array.from(new Set(completed.map((c) => c.day))).sort((a, b) => b.localeCompare(a));
   let streak = 0;
   if (distinctDays.length > 0) {
-    const today = new Date().toISOString().slice(0, 10);
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const today = toLocalDayKey(new Date(), userTz);
+    const yesterday = toLocalDayKey(new Date(Date.now() - 86_400_000), userTz);
     let cursor = distinctDays[0] === today ? today : distinctDays[0] === yesterday ? yesterday : null;
     const daySet = new Set(distinctDays);
     while (cursor && daySet.has(cursor)) {
       streak += 1;
-      const prevMs = Date.parse(`${cursor}T00:00:00.000Z`) - 86_400_000;
+      const prevMs = Date.parse(`${cursor}T12:00:00.000Z`) - 86_400_000;
       cursor = new Date(prevMs).toISOString().slice(0, 10);
     }
   }
