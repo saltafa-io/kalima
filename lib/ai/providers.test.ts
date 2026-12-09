@@ -66,9 +66,9 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(hasLiveAIProvider()).toBe(false);
   });
 
-  it('calls Gemini REST generateContent with structured schema and thinkingBudget=0', async () => {
+  it('calls Gemini REST generateContent with structured schema and low thinking level on gemini-4-hydrogen', async () => {
     process.env.GEMINI_API_KEY = 'test-gemini-key';
-    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+    delete process.env.GEMINI_MODEL;
 
     const mockFetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -109,15 +109,60 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('gemini-2.5-flash:generateContent');
+    expect(url).toContain('gemini-4-hydrogen:generateContent');
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
 
     const sentBody = JSON.parse(String(init.body));
     expect(sentBody.systemInstruction.parts[0].text).toContain('Arabic tutor');
     expect(sentBody.contents[1].role).toBe('model');
-    expect(sentBody.generationConfig.maxOutputTokens).toBe(1000);
-    expect(sentBody.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(sentBody.generationConfig.maxOutputTokens).toBe(2048);
+    expect(sentBody.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
     expect(sentBody.generationConfig.responseSchema.type).toBe('OBJECT');
+  });
+
+  it('automatically fails over when configured model is retired or returns 503', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          error: { message: 'This model models/gemini-2.5-flash is no longer available to new users.' },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      arabic: 'حياك الله!',
+                      translation: 'Welcome!',
+                      teaching: [{ type: 'encourage', content: 'Great!' }],
+                      nextPrompts: ['هلا'],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const reply = await generateResponse('Tutor', [{ role: 'user', content: 'مرحبا' }]);
+    expect(JSON.parse(reply).arabic).toBe('حياك الله!');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect((mockFetch.mock.calls[1] as [string])[0]).toContain('gemini-flash-lite-latest:generateContent');
+    const fallbackBody = JSON.parse(String((mockFetch.mock.calls[1] as [string, RequestInit])[1].body));
+    expect(fallbackBody.generationConfig.thinkingConfig).toBeUndefined();
   });
 
   it('throws AIProviderRateLimitError on Gemini HTTP 429', async () => {

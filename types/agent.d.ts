@@ -121,4 +121,5 @@ export interface AgentResponse {
     type: string;
   }[];
   error?: string;
+  details?: string;
 }

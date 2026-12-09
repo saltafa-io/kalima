@@ -193,7 +193,8 @@ export default function LearnClient({
       formData.append('history', JSON.stringify(historyPayload));
 
       if (hasAudio && audio) {
-        formData.append('audio', audio, 'recording.webm');
+        const ext = audio.type?.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+        formData.append('audio', audio, `recording.${ext}`);
       }
 
       const res = await fetch('/api/agent', {
@@ -206,7 +207,8 @@ export default function LearnClient({
         setQuota(data.quota);
       }
       if (!res.ok || data.error) {
-        throw new Error(data.error || 'Agent API request failed');
+        const baseMsg = data.error || 'Agent API request failed';
+        throw new Error(data.details ? `${baseMsg}: ${data.details}` : baseMsg);
       }
 
       const displayedUserText = trimmedText || data.transcribedText || '(Voice recording)';
