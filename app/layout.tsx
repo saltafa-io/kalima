@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
@@ -22,6 +22,12 @@ export const metadata: Metadata = {
   title: 'Kalima — Spoken Gulf & Omani Arabic for GCC Expats and Visitors',
   description:
     'Mobile-first spoken Gulf (Khaleeji) and Omani Arabic practice for GCC expats and visitors.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('kalima.theme');var ok=t==='editorial'||t==='studio'||t==='utility';var id=ok?t:'editorial';var r=document.documentElement;r.dataset.theme=id;r.style.colorScheme=id==='studio'?'dark':'light';}catch(e){}})();`;

@@ -6,6 +6,7 @@ import { Volume2, Square, Loader2 } from 'lucide-react';
 interface ArabicSpeakButtonProps {
   text: string;
   audioUrl?: string | null;
+  presetId?: string | null;
   lang?: string;
   label?: string;
   className?: string;
@@ -15,19 +16,19 @@ interface ArabicSpeakButtonProps {
 export default function ArabicSpeakButton({
   text,
   audioUrl = null,
+  presetId = null,
   lang = 'ar-AE',
   label = 'Listen',
   className = '',
   disableServerFallback = false,
 }: ArabicSpeakButtonProps) {
-  const currentKey = `${audioUrl || ''}::${text}`;
+  const currentKey = `${audioUrl || ''}::${presetId || ''}::${text}`;
   const [playbackState, setPlaybackState] = useState<{
     key: string;
     status: 'idle' | 'loading' | 'playing';
   }>({ key: currentKey, status: 'idle' });
   const [noticeState, setNoticeState] = useState<{ key: string; message: string } | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
 
   const status = playbackState.key === currentKey ? playbackState.status : 'idle';
   const notice = noticeState?.key === currentKey ? noticeState.message : null;
@@ -41,12 +42,11 @@ export default function ArabicSpeakButton({
       }
     }
     if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.onplaying = null;
       audioRef.current.pause();
       audioRef.current = null;
-    }
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
     }
   }, []);
 
@@ -61,126 +61,55 @@ export default function ArabicSpeakButton({
     };
   }, [currentKey, stopMediaPlayback]);
 
-  const playAudioUrl = async (url: string): Promise<boolean> => {
-    try {
-      setPlaybackState({ key: currentKey, status: 'loading' });
-      const audio = new Audio(url);
-      audioRef.current = audio;
+  const playBrowserSpeech = useCallback(
+    (trimmed: string): boolean => {
+      const hasBrowserTts =
+        typeof window !== 'undefined' &&
+        'speechSynthesis' in window &&
+        typeof SpeechSynthesisUtterance !== 'undefined';
 
-      return await new Promise<boolean>((resolve) => {
-        audio.onended = () => {
-          stopPlayback();
-        };
-        audio.onerror = () => {
-          stopMediaPlayback();
-          resolve(false);
-        };
-        audio.onplaying = () => {
-          setPlaybackState({ key: currentKey, status: 'playing' });
-          resolve(true);
-        };
-        audio
-          .play()
-          .then(() => {
-            setPlaybackState({ key: currentKey, status: 'playing' });
-            resolve(true);
-          })
-          .catch(() => {
-            stopMediaPlayback();
-            resolve(false);
-          });
-      });
-    } catch {
-      stopMediaPlayback();
-      return false;
-    }
-  };
-
-  const playServerTts = async (): Promise<boolean> => {
-    if (disableServerFallback) {
-      return false;
-    }
-    setPlaybackState({ key: currentKey, status: 'loading' });
-    try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-      if (!res.ok) {
+      if (!hasBrowserTts || !trimmed) {
         return false;
       }
 
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      objectUrlRef.current = url;
+      const voices = window.speechSynthesis.getVoices();
+      const exactVoice = voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase());
+      const gulfFallbackVoice = voices.find((v) => v.lang.toLowerCase() === 'ar-ae');
+      const anyArabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
 
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => stopPlayback();
-      audio.onerror = () => {
-        stopPlayback();
-        setNoticeState({ key: currentKey, message: 'Audio playback failed.' });
-      };
-
-      setPlaybackState({ key: currentKey, status: 'playing' });
-      await audio.play();
-      return true;
-    } catch {
-      stopPlayback();
-      return false;
-    }
-  };
-
-  const playBrowserSpeech = (trimmed: string): Promise<boolean> => {
-    const hasBrowserTts =
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window &&
-      typeof SpeechSynthesisUtterance !== 'undefined';
-
-    if (!hasBrowserTts) {
-      return Promise.resolve(false);
-    }
-
-    const voices = window.speechSynthesis.getVoices();
-    const exactVoice = voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase());
-    const gulfFallbackVoice = voices.find((v) => v.lang.toLowerCase() === 'ar-ae');
-    const anyArabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
-
-    if (!exactVoice && !gulfFallbackVoice && !anyArabicVoice && voices.length > 0) {
-      return Promise.resolve(false);
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(trimmed);
-      utterance.lang = exactVoice?.lang || lang;
-      utterance.rate = 0.9;
-      if (exactVoice || gulfFallbackVoice || anyArabicVoice) {
-        utterance.voice = exactVoice || gulfFallbackVoice || anyArabicVoice || null;
+      if (!exactVoice && !gulfFallbackVoice && !anyArabicVoice && voices.length > 0) {
+        return false;
       }
 
-      utterance.onend = () => setPlaybackState({ key: currentKey, status: 'idle' });
-      utterance.onerror = async () => {
-        const ok = await playServerTts();
-        if (!ok) {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(trimmed);
+        utterance.lang = exactVoice?.lang || lang;
+        utterance.rate = 0.88;
+        if (exactVoice || gulfFallbackVoice || anyArabicVoice) {
+          utterance.voice = exactVoice || gulfFallbackVoice || anyArabicVoice || null;
+        }
+
+        utterance.onend = () => setPlaybackState({ key: currentKey, status: 'idle' });
+        utterance.onerror = () => {
           setPlaybackState({ key: currentKey, status: 'idle' });
           setNoticeState({
             key: currentKey,
             message: 'Arabic voice unavailable in this browser.',
           });
-        }
-      };
+        };
 
-      setPlaybackState({ key: currentKey, status: 'playing' });
-      window.speechSynthesis.speak(utterance);
-      return Promise.resolve(true);
-    } catch {
-      return Promise.resolve(false);
-    }
-  };
+        setPlaybackState({ key: currentKey, status: 'playing' });
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [currentKey, lang]
+  );
 
-  const handleToggle = async () => {
+  const handleToggle = () => {
     setNoticeState(null);
     if (status !== 'idle') {
       stopPlayback();
@@ -188,28 +117,74 @@ export default function ArabicSpeakButton({
     }
 
     const trimmed = text.trim();
-    if (!trimmed && !audioUrl) return;
+    if (!trimmed && !audioUrl && !presetId) return;
+
+    const isMockMode = process.env.NEXT_PUBLIC_AI_MODE === 'mock';
+    let directAudioUrl: string | null = null;
 
     if (audioUrl) {
-      const cachedOk = await playAudioUrl(audioUrl);
-      if (cachedOk) return;
+      directAudioUrl = audioUrl;
+    } else if (!isMockMode) {
+      if (presetId) {
+        directAudioUrl = `/api/tts/preset?id=${encodeURIComponent(presetId)}`;
+      } else if (!disableServerFallback && trimmed) {
+        directAudioUrl = `/api/tts?text=${encodeURIComponent(trimmed)}&lang=${encodeURIComponent(lang)}`;
+      }
     }
 
-    if (trimmed) {
-      const browserOk = await playBrowserSpeech(trimmed);
-      if (browserOk) return;
+    if (directAudioUrl) {
+      // Start HTMLAudioElement playback synchronously within click gesture for iOS Safari
+      try {
+        stopMediaPlayback();
+        setPlaybackState({ key: currentKey, status: 'loading' });
 
-      const serverOk = await playServerTts();
-      if (serverOk) return;
+        const audio = new Audio(directAudioUrl);
+        audio.preload = 'auto';
+        audioRef.current = audio;
+
+        let settled = false;
+        const fallbackToBrowser = () => {
+          if (settled) return;
+          settled = true;
+          stopMediaPlayback();
+          const browserOk = playBrowserSpeech(trimmed);
+          if (!browserOk) {
+            setPlaybackState({ key: currentKey, status: 'idle' });
+            setNoticeState({
+              key: currentKey,
+              message: 'Audio playback unavailable right now.',
+            });
+          }
+        };
+
+        audio.onplaying = () => {
+          settled = true;
+          setPlaybackState({ key: currentKey, status: 'playing' });
+        };
+        audio.onended = () => {
+          settled = true;
+          stopPlayback();
+        };
+        audio.onerror = fallbackToBrowser;
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(fallbackToBrowser);
+        }
+        return;
+      } catch {
+        stopMediaPlayback();
+      }
     }
 
-    setPlaybackState({ key: currentKey, status: 'idle' });
-    setNoticeState({
-      key: currentKey,
-      message: disableServerFallback
-        ? 'Arabic browser voice unavailable on this device.'
-        : 'Arabic voice unavailable on this browser.',
-    });
+    const browserOk = playBrowserSpeech(trimmed);
+    if (!browserOk) {
+      setPlaybackState({ key: currentKey, status: 'idle' });
+      setNoticeState({
+        key: currentKey,
+        message: 'Arabic voice unavailable on this device.',
+      });
+    }
   };
 
   return (
@@ -218,23 +193,23 @@ export default function ArabicSpeakButton({
         type="button"
         onClick={handleToggle}
         aria-label={status === 'playing' ? `Stop ${label}` : label}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors min-h-[32px] touch-manipulation ${
+        className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border transition-colors min-h-[42px] touch-manipulation ${
           status === 'playing'
             ? 'bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-border)]'
             : 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-border)] hover:bg-[var(--bg-subtle)]'
         } ${className}`}
       >
         {status === 'loading' ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
         ) : status === 'playing' ? (
-          <Square className="w-3.5 h-3.5" aria-hidden="true" />
+          <Square className="w-4 h-4" aria-hidden="true" />
         ) : (
-          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <Volume2 className="w-4 h-4" aria-hidden="true" />
         )}
         <span>{status === 'playing' ? 'Stop' : status === 'loading' ? 'Loading…' : label}</span>
       </button>
       {notice && (
-        <span className="text-xs text-[var(--warning-ink)]" aria-live="polite">
+        <span className="text-sm text-[var(--warning-ink)]" aria-live="polite">
           {notice}
         </span>
       )}

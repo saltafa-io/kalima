@@ -59,7 +59,9 @@ kalima/
 │   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads.
 │   │   ├── progress/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
-│   │   ├── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
+│   │   ├── tts/
+│   │   │   ├── preset/route.ts     # Public CDN-cached neural Arabic audio for whitelisted / & /demo presets.
+│   │   │   └── route.ts            # Authenticated GET/POST neural Arabic TTS (Groq Orpheus -> Gemini TTS -> OpenAI).
 │   │   └── waitlist/route.ts       # Public POST endpoint saving beta waitlist signups.
 │   ├── globals.css                 # Tailwind v4 semantic CSS-variable tokens for 3 themes + motion/focus rules.
 │   ├── layout.tsx                  # Root layout with Plus_Jakarta_Sans, Noto_Sans_Arabic, ThemeProvider & UserMenu.
@@ -70,7 +72,7 @@ kalima/
 │   │   └── ThemeSwitcher.tsx       # Accessible live theme switcher dropdown rendered in header navigation.
 │   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and mobile bottom tab bar.
 │   ├── audio/
-│   │   ├── ArabicSpeakButton.tsx   # Cached audio_url -> SpeechSynthesis -> /api/tts playback button.
+│   │   ├── ArabicSpeakButton.tsx   # Safari-synchronous cached CDN / neural TTS playback -> browser speech fallback.
 │   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture component.
 │   ├── feedback/PronunciationFeedback.tsx # Displays pronunciation score, corrections, and tips.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
@@ -82,8 +84,9 @@ kalima/
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
 │   │   ├── openai.ts               # Optional OpenAI transport wrapper (chat, STT, TTS) + mock fallback.
-│   │   ├── providers.ts            # $0 Gemini (gemini-4-hydrogen / flash-lite failover) + Groq Whisper + OpenAI router.
-│   │   └── providers.test.ts       # Unit tests for audio validation and Gemini/Groq HTTP contracts.
+│   │   ├── providers.ts            # $0 Gemini LLM + Gemini/Groq neural TTS + Groq Whisper STT router.
+│   │   ├── providers.test.ts       # Unit tests for audio validation and Gemini/Groq LLM, STT & TTS contracts.
+│   │   └── speechPresets.ts        # Shared whitelisted vocalized GCC/Omani/Office presets for /, /demo, and /api/tts/preset.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.

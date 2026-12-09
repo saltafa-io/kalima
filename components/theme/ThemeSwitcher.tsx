@@ -14,9 +14,9 @@ export default function ThemeSwitcher({ compact = false, className = '' }: Theme
 
   return (
     <label
-      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] shadow-xs transition-colors hover:border-[var(--border-strong)] ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-1.5 min-h-[38px] text-sm font-medium text-[var(--ink-primary)] shadow-xs transition-colors hover:border-[var(--border-strong)] ${className}`}
     >
-      <Palette className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+      <Palette className="w-4 h-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
       <span className={compact ? 'sr-only' : 'hidden lg:inline text-[var(--ink-muted)]'}>
         Theme:
       </span>
@@ -29,7 +29,7 @@ export default function ThemeSwitcher({ compact = false, className = '' }: Theme
             setTheme(val);
           }
         }}
-        className="bg-transparent text-xs font-semibold text-[var(--ink-primary)] focus-visible:outline-none cursor-pointer pr-1 py-0.5"
+        className="bg-transparent text-sm font-semibold text-[var(--ink-primary)] focus-visible:outline-none cursor-pointer pr-1"
       >
         {options.map((option) => (
           <option key={option.id} value={option.id}>

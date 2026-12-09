@@ -3,6 +3,7 @@ import {
   buildMockAgentResponse,
   generateResponse as generateWithOpenAI,
   isMockAIMode,
+  synthesizeSpeech as synthesizeWithOpenAI,
   transcribeAudio as transcribeWithOpenAI,
   type ChatMessage,
 } from './openai';
@@ -12,10 +13,18 @@ export { isMockAIMode };
 
 export type LLMProviderName = 'mock' | 'gemini' | 'openai';
 export type STTProviderName = 'mock' | 'groq' | 'openai';
+export type TTSProviderName = 'mock' | 'groq' | 'gemini' | 'openai';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 const FALLBACK_GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
+const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+const FALLBACK_GEMINI_TTS_MODELS = [
+  'gemini-3.8-flash-tts',
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+];
 const DEFAULT_GROQ_STT_MODEL = 'whisper-large-v3-turbo';
+const GROQ_TTS_MODEL = 'canopylabs/orpheus-arabic-saudi';
 const PROVIDER_TIMEOUT_MS = 15_000;
 
 export function getGeminiModelCandidates(): string[] {
@@ -336,6 +345,213 @@ export async function generateResponse(
     return generateWithGemini(systemPrompt, conversationHistory, temperature, maxTokens);
   }
   return generateWithOpenAI(systemPrompt, conversationHistory, temperature);
+}
+
+export function hasLiveTTS(): boolean {
+  if (isMockAIMode()) return false;
+  return (
+    hasKey(process.env.GROQ_API_KEY) ||
+    hasKey(process.env.GEMINI_API_KEY) ||
+    hasKey(process.env.OPENAI_API_KEY)
+  );
+}
+
+export function buildWavFromPcm16(
+  pcmBuffer: Buffer,
+  sampleRate: number = 24000,
+  channels: number = 1,
+  bitsPerSample: number = 16
+): Buffer {
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+  const header = Buffer.alloc(44);
+
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+async function synthesizeWithGroqOrpheus(text: string): Promise<{ buffer: Buffer; contentType: string }> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY is not configured');
+  }
+
+  const voice = process.env.GROQ_TTS_VOICE?.trim() || 'fahad';
+  const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: GROQ_TTS_MODEL,
+      voice,
+      input: text,
+      response_format: 'wav',
+    }),
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
+
+  if (response.status === 429) {
+    throw new AIProviderRateLimitError('Groq TTS');
+  }
+  if (!response.ok) {
+    const errBody = await response.text().catch(() => '');
+    throw new Error(`Groq TTS failed (${response.status}): ${errBody.slice(0, 160)}`);
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  return {
+    buffer: Buffer.from(arrayBuffer),
+    contentType: response.headers.get('content-type') || 'audio/wav',
+  };
+}
+
+function dedupeModels(primary: string | undefined, fallbacks: string[]): string[] {
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const m of [primary, ...fallbacks]) {
+    const trimmed = m?.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    list.push(trimmed);
+  }
+  return list;
+}
+
+async function synthesizeWithGeminiTts(text: string): Promise<{ buffer: Buffer; contentType: string }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured');
+  }
+
+  const voiceName = process.env.GEMINI_TTS_VOICE?.trim() || 'Orus';
+  const models = dedupeModels(process.env.GEMINI_TTS_MODEL || DEFAULT_GEMINI_TTS_MODEL, FALLBACK_GEMINI_TTS_MODELS);
+  let lastError = 'Gemini TTS unavailable.';
+
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent`;
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        // Pass ONLY pure Arabic text; any English instruction prefix gets spoken aloud by TTS models
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName },
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+
+    if (response.status === 429) {
+      lastError = 'Gemini TTS rate limit reached.';
+      continue;
+    }
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+      }>;
+      error?: { message?: string };
+    };
+
+    if (!response.ok) {
+      lastError = payload.error?.message || `Gemini TTS returned HTTP ${response.status}`;
+      continue;
+    }
+
+    const audioPart = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data);
+    if (!audioPart?.inlineData?.data) {
+      lastError = `${model}: empty audio payload`;
+      continue;
+    }
+
+    const rawBuffer = Buffer.from(audioPart.inlineData.data, 'base64');
+    const mimeType = (audioPart.inlineData.mimeType || 'audio/wav').toLowerCase();
+
+    if (mimeType.includes('l16') || mimeType.includes('pcm')) {
+      return {
+        buffer: buildWavFromPcm16(rawBuffer),
+        contentType: 'audio/wav',
+      };
+    }
+
+    return {
+      buffer: rawBuffer,
+      contentType: mimeType.split(';')[0] || 'audio/wav',
+    };
+  }
+
+  throw new Error(lastError);
+}
+
+/**
+ * Synthesizes natural native Arabic speech across $0 cardless providers:
+ * 1) Groq Orpheus Arabic Saudi (`canopylabs/orpheus-arabic-saudi`, ultra-fast native dialect)
+ * 2) Google Gemini Native Audio TTS (`gemini-3.8-flash-lite-tts` / `flash-tts` fallbacks)
+ * 3) Optional OpenAI TTS fallback when configured
+ */
+export async function synthesizeArabicSpeech(
+  text: string
+): Promise<{ buffer: Buffer; contentType: string }> {
+  if (isMockAIMode()) {
+    throw new Error('Speech synthesis is disabled in mock AI mode');
+  }
+
+  const trimmed = text.trim();
+  if (!trimmed) {
+    throw new Error('Text is required for speech synthesis');
+  }
+
+  const errors: string[] = [];
+
+  if (hasKey(process.env.GROQ_API_KEY) && process.env.AI_TTS_PROVIDER !== 'gemini') {
+    try {
+      return await synthesizeWithGroqOrpheus(trimmed);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  if (hasKey(process.env.GEMINI_API_KEY) && process.env.AI_TTS_PROVIDER !== 'openai') {
+    try {
+      return await synthesizeWithGeminiTts(trimmed);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  if (hasKey(process.env.OPENAI_API_KEY)) {
+    const buffer = Buffer.from(await synthesizeWithOpenAI(trimmed));
+    return { buffer, contentType: 'audio/mpeg' };
+  }
+
+  throw new Error(errors[errors.length - 1] || 'No live TTS provider configured');
 }
 
 export async function transcribeAudio(audioBlob: Blob): Promise<string> {

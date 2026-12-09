@@ -1,4 +1,5 @@
 import { DEMO_SCENARIOS, buildDemoResponse } from './demoResponder';
+import { getShowcaseSpeechPreset, LANDING_SHOWCASE_PRESETS } from './speechPresets';
 
 describe('demoResponder', () => {
   it('provides starter scenarios with vocalized Arabic, cultural notes, and Omani/Office packs', () => {
@@ -39,6 +40,14 @@ describe('demoResponder', () => {
 
     const directions = buildDemoResponse('أين أقرب مطعم؟');
     expect(directions.response).toContain('المطعم');
+  });
+
+  it('resolves whitelisted landing and demo speech presets cleanly', () => {
+    for (const preset of LANDING_SHOWCASE_PRESETS) {
+      expect(getShowcaseSpeechPreset(preset.id)?.arabicVocalized).toBeTruthy();
+    }
+    expect(getShowcaseSpeechPreset('omani-greeting')?.speechLang).toBe('ar-OM');
+    expect(getShowcaseSpeechPreset('does-not-exist')).toBeNull();
   });
 
   it('adapts fallback guidance across multiple turns', () => {

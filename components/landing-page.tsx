@@ -17,70 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
-
-interface ShowcasePhrase {
-  id: string;
-  tag: string;
-  situation: string;
-  dialectLabel: string;
-  speechLang: string;
-  arabic: string;
-  arabicVocalized: string;
-  transliteration: string;
-  english: string;
-  culturalNote: string;
-}
-
-const LANDING_PHRASES: ShowcasePhrase[] = [
-  {
-    id: 'taxi',
-    tag: 'Visitor · Taxi',
-    situation: 'Guiding your Careem or taxi driver',
-    dialectLabel: 'Gulf Shared',
-    speechLang: 'ar-AE',
-    arabic: 'سيدة، بعدين يمين ووقف هنا.',
-    arabicVocalized: 'سِيدَة، بَعْدِين يَمِين وَوَقِّفْ هِنَا.',
-    transliteration: 'Sayda, ba‘dayn yameen wa waqqif hina.',
-    english: 'Straight ahead, then right and stop here.',
-    culturalNote: '"Sayda" (straight) and "waqqif hina" (stop here) are the fastest words you will use daily across UAE, Qatar, Kuwait, Bahrain, and Oman.',
-  },
-  {
-    id: 'omani',
-    tag: 'Oman · Souq',
-    situation: 'Warm Muscat greeting & friendly chat',
-    dialectLabel: 'Omani',
-    speechLang: 'ar-OM',
-    arabic: 'هلا والله، مو أخبارك؟ واجد زين.',
-    arabicVocalized: 'هَلَا وَاللَّه، مُو أَخْبَارَك؟ وَاجِدْ زَيْن.',
-    transliteration: 'Hala wallah, mo akhbarak? Wajid zayn.',
-    english: 'Hey there, how are things? Very good.',
-    culturalNote: 'Omani Arabic pairs distinctive calm warmth with words like "mo akhbarak" (how are things?) and "wajid" (very / a lot).',
-  },
-  {
-    id: 'building',
-    tag: 'Expat · Home',
-    situation: 'Talking to reception or a delivery rider',
-    dialectLabel: 'Gulf',
-    speechLang: 'ar-AE',
-    arabic: 'خليه عند الاستقبال، يعطيك العافية.',
-    arabicVocalized: 'خَلِّيهْ عِنْد الاِسْتِقْبَال، يَعْطِيكْ الْعَافِيَة.',
-    transliteration: 'Khallih ‘ind al-istiqbal, ya‘tik al-afiyah.',
-    english: 'Leave it at reception, thank you for your help.',
-    culturalNote: '"Ya‘tik al-afiyah" shows warm appreciation for concierge staff, drivers, and technicians.',
-  },
-  {
-    id: 'office',
-    tag: 'Office · Team',
-    situation: 'Morning check-in with GCC colleagues',
-    dialectLabel: 'Workplace',
-    speechLang: 'ar-AE',
-    arabic: 'صباح النور، تفضل قهوة قبل الاجتماع؟',
-    arabicVocalized: 'صَبَاح النُّور، تَفَضَّلْ قَهْوَة قَبْل الاِجْتِمَاع؟',
-    transliteration: 'Sabah an-nur, tfaḍḍal qahwa qabl al-ijtima‘?',
-    english: 'Good morning, would you like coffee before the meeting?',
-    culturalNote: 'Gulf office culture values hospitality first — a quick Arabic greeting sets the tone before English slides start.',
-  },
-];
+import { LANDING_SHOWCASE_PRESETS } from '@/lib/ai/speechPresets';
 
 const STARTER_TRACKS = [
   {
@@ -116,7 +53,7 @@ const STARTER_TRACKS = [
 ];
 
 export default function LandingPage() {
-  const [selectedPhraseId, setSelectedPhraseId] = useState<string>(LANDING_PHRASES[0].id);
+  const [selectedPhraseId, setSelectedPhraseId] = useState<string>(LANDING_SHOWCASE_PRESETS[0].id);
   const [showHarakat, setShowHarakat] = useState<boolean>(true);
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
@@ -127,7 +64,7 @@ export default function LandingPage() {
   const [waitlistSuccess, setWaitlistSuccess] = useState<string | null>(null);
 
   const activePhrase =
-    LANDING_PHRASES.find((p) => p.id === selectedPhraseId) || LANDING_PHRASES[0];
+    LANDING_SHOWCASE_PRESETS.find((p) => p.id === selectedPhraseId) || LANDING_SHOWCASE_PRESETS[0];
 
   const openModal = () => {
     setWaitlistError(null);
@@ -261,25 +198,25 @@ export default function LandingPage() {
 
             {/* Right Interactive 30-Second Phrase Deck */}
             <div className="lg:col-span-6">
-              <div className="surface-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div className="surface-card rounded-3xl p-5 sm:p-7 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-bold text-[var(--ink-primary)]">
+                    <h2 className="text-lg sm:text-xl font-bold text-[var(--ink-primary)]">
                       Try a Demo Phrase Right Now
                     </h2>
-                    <p className="text-xs text-[var(--ink-muted)]">
+                    <p className="text-sm text-[var(--ink-muted)] mt-0.5">
                       Tap a situation, toggle vowels, and hear how locals actually say it
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowHarakat((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
                   >
                     {showHarakat ? (
-                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
                     ) : (
-                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Eye className="w-4 h-4" aria-hidden="true" />
                     )}
                     <span>{showHarakat ? 'Hide Harakat' : 'Show Harakat'}</span>
                   </button>
@@ -287,14 +224,14 @@ export default function LandingPage() {
 
                 {/* Situation Switcher */}
                 <div className="flex flex-wrap gap-2">
-                  {LANDING_PHRASES.map((phrase) => {
+                  {LANDING_SHOWCASE_PRESETS.map((phrase) => {
                     const isSelected = phrase.id === activePhrase.id;
                     return (
                       <button
                         key={phrase.id}
                         type="button"
                         onClick={() => setSelectedPhraseId(phrase.id)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                        className={`px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold border transition-colors touch-manipulation ${
                           isSelected
                             ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                             : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
@@ -307,50 +244,50 @@ export default function LandingPage() {
                 </div>
 
                 {/* Phrase Display Surface */}
-                <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-default)] p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-default)] p-5 sm:p-6 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-[var(--ink-muted)] font-medium">
                       {activePhrase.situation}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold">
+                    <span className="px-3 py-0.5 rounded-full text-xs font-semibold bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)]">
                       {activePhrase.dialectLabel}
                     </span>
                   </div>
 
                   <p
-                    className="text-2xl sm:text-3xl font-arabic font-semibold text-[var(--ink-primary)] text-right leading-relaxed py-1"
+                    className="text-[2rem] sm:text-[2.5rem] font-arabic font-semibold text-[var(--ink-primary)] text-right leading-[1.85] py-1"
                     dir="rtl"
                   >
                     {showHarakat ? activePhrase.arabicVocalized : activePhrase.arabic}
                   </p>
 
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-[var(--ink-primary)]">
+                    <p className="text-lg font-semibold text-[var(--ink-primary)]">
                       {activePhrase.english}
                     </p>
-                    <p className="text-xs italic text-[var(--ink-muted)]">
+                    <p className="text-base italic text-[var(--ink-muted)]">
                       {activePhrase.transliteration}
                     </p>
                   </div>
 
-                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)]">
+                  <div className="pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)]">
                     <ArabicSpeakButton
                       text={activePhrase.arabicVocalized}
+                      presetId={activePhrase.id}
                       lang={activePhrase.speechLang}
                       label="Listen"
-                      disableServerFallback
                     />
                     <Link
                       href="/demo"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-primary)] hover:underline"
                     >
                       <span>Practice speaking in Voice Lab</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-3.5 py-2.5 text-xs text-[var(--accent-secondary-ink)] leading-relaxed">
+                <div className="rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-4 py-3 text-sm text-[var(--accent-secondary-ink)] leading-relaxed">
                   <span className="font-semibold">Local tip:</span> {activePhrase.culturalNote}
                 </div>
               </div>
@@ -397,7 +334,7 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-[var(--ink-primary)]">{title}</h3>
-                  <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{desc}</p>
+                  <p className="text-base text-[var(--ink-secondary)] leading-relaxed">{desc}</p>
                 </div>
               </div>
             ))}
@@ -421,7 +358,7 @@ export default function LandingPage() {
                 <Volume2 className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-[var(--ink-primary)]">Gulf &amp; Omani Voice AI</h3>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
                 Practice natural spoken replies calibrated to UAE, Saudi, Qatar, Kuwait, Bahrain, or Muscat Omani Arabic.
               </p>
             </div>
@@ -431,7 +368,7 @@ export default function LandingPage() {
                 <Mic className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-[var(--ink-primary)]">Pronunciation Feedback</h3>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
                 Record short Arabic phrases cleanly in Safari or Chrome and get immediate transcript comparison and gentle tips.
               </p>
             </div>
@@ -441,7 +378,7 @@ export default function LandingPage() {
                 <Sparkles className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-[var(--ink-primary)]">Harakat &amp; Cultural Notes</h3>
-              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
                 Toggle beginner vowel marks anytime and learn when locals actually say each phrase in real life.
               </p>
             </div>
@@ -576,7 +513,7 @@ export default function LandingPage() {
                     value={waitlistName}
                     onChange={(e) => setWaitlistName(e.target.value)}
                     placeholder="Your name…"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
+                    className="w-full px-3.5 py-3 text-base rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
                   />
                 </div>
 
@@ -598,7 +535,7 @@ export default function LandingPage() {
                     value={waitlistEmail}
                     onChange={(e) => setWaitlistEmail(e.target.value)}
                     placeholder="you@example.com…"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
+                    className="w-full px-3.5 py-3 text-base rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)]"
                   />
                 </div>
 

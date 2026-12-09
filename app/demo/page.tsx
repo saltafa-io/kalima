@@ -120,7 +120,7 @@ export default function DemoPage() {
 
         {/* Starter Scenarios */}
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
             {DEMO_SCENARIOS.map((scenario) => {
               const active = selectedScenario.id === scenario.id;
               return (
@@ -128,7 +128,7 @@ export default function DemoPage() {
                   key={scenario.id}
                   type="button"
                   onClick={() => setSelectedScenario(scenario)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                  className={`px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold border transition-colors touch-manipulation ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                       : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
@@ -140,42 +140,42 @@ export default function DemoPage() {
             })}
           </div>
 
-          <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 sm:p-6 space-y-3.5">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold text-[var(--ink-muted)]">{selectedScenario.label}</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full text-xs bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold">
                 {selectedScenario.dialectLabel}
               </span>
             </div>
 
-            <div className="text-center space-y-1">
-              <p className="text-2xl sm:text-3xl font-arabic font-semibold text-[var(--ink-primary)] leading-relaxed" dir="rtl">
+            <div className="text-center space-y-1.5">
+              <p className="text-[2rem] sm:text-[2.5rem] font-arabic font-semibold text-[var(--ink-primary)] leading-[1.85]" dir="rtl">
                 {showHarakat ? selectedScenario.arabicVocalized : selectedScenario.arabic}
               </p>
-              <p className="text-sm font-semibold text-[var(--ink-primary)]">{selectedScenario.english}</p>
-              <p className="text-xs italic text-[var(--ink-muted)]">
+              <p className="text-lg font-semibold text-[var(--ink-primary)]">{selectedScenario.english}</p>
+              <p className="text-base italic text-[var(--ink-muted)]">
                 {selectedScenario.transliteration}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <ArabicSpeakButton
                 text={selectedScenario.arabicVocalized}
+                presetId={selectedScenario.id}
                 lang={selectedScenario.speechLang}
                 label="Listen"
-                disableServerFallback
               />
               <button
                 type="button"
                 onClick={() => setInputText(selectedScenario.arabic)}
-                className="text-xs px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-semibold transition-colors"
+                className="text-sm px-4 py-2 min-h-[42px] rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-semibold transition-colors"
               >
                 Use phrase in input
               </button>
             </div>
 
             {selectedScenario.culturalNote && (
-              <p className="text-xs text-[var(--accent-secondary-ink)] bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] rounded-xl px-3 py-2 text-left">
+              <p className="text-sm text-[var(--accent-secondary-ink)] bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] rounded-xl px-4 py-3 text-left leading-relaxed">
                 <span className="font-semibold">Tip:</span> {selectedScenario.culturalNote}
               </p>
             )}
@@ -196,14 +196,14 @@ export default function DemoPage() {
                   sendTurn(inputText, lastAudio);
                 }
               }}
-              className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
+              className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
               placeholder="اكتب ردك بالعربية أو استخدم الميكروفون…"
             />
             <button
               type="button"
               onClick={() => sendTurn(inputText, lastAudio)}
               disabled={loading || (!inputText.trim() && !lastAudio)}
-              className="inline-flex items-center px-4 py-2.5 min-h-[44px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
+              className="inline-flex items-center px-5 py-3 min-h-[46px] text-base bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
             >
               <Send className="w-4 h-4 mr-1.5" aria-hidden="true" />
               {loading ? 'Sending…' : 'Send'}
@@ -248,7 +248,7 @@ export default function DemoPage() {
                 key={idx}
                 type="button"
                 onClick={() => setInputText(prompt)}
-                className="text-xs px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
+                className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
               >
                 {prompt}
               </button>
@@ -276,19 +276,19 @@ export default function DemoPage() {
             {history.map((turn, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex justify-end">
-                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[85%] text-sm">
-                    <p className="font-arabic">{turn.user.text}</p>
+                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
+                    <p className="font-arabic text-lg">{turn.user.text}</p>
                     {turn.user.hasAudio && (
-                      <span className="block text-[11px] opacity-80 mt-0.5">
+                      <span className="block text-xs opacity-85 mt-0.5">
                         Voice recording analyzed
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 space-y-2.5">
+                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-base text-[var(--ink-primary)] font-arabic font-semibold" dir="rtl">
+                    <p className="text-xl sm:text-2xl text-[var(--ink-primary)] font-arabic font-semibold leading-[1.75]" dir="rtl">
                       {turn.agent.response}
                     </p>
                     <ArabicSpeakButton
@@ -300,13 +300,13 @@ export default function DemoPage() {
                   </div>
 
                   {turn.agent.translation && (
-                    <p className="text-sm text-[var(--ink-secondary)]">{turn.agent.translation}</p>
+                    <p className="text-base text-[var(--ink-secondary)]">{turn.agent.translation}</p>
                   )}
 
                   {turn.agent.teaching && turn.agent.teaching.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
+                    <div className="space-y-2 pt-1">
                       {turn.agent.teaching.map((tip, tIdx) => (
-                        <div key={tIdx} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
+                        <div key={tIdx} className="flex items-start gap-2 text-sm text-[var(--ink-secondary)]">
                           <span
                             className={`px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
                               TEACHING_BADGE_STYLES[tip.type] || 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'

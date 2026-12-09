@@ -484,8 +484,8 @@ export default function LearnClient({
         </div>
 
         {/* Active Prompt Card */}
-        <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 sm:p-6 text-center space-y-3">
-          <p className="text-3xl sm:text-4xl text-[var(--ink-primary)] font-arabic font-semibold leading-relaxed" dir="rtl">
+        <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 sm:p-7 text-center space-y-4">
+          <p className="text-[2.1rem] sm:text-[2.75rem] text-[var(--ink-primary)] font-arabic font-semibold leading-[1.9]" dir="rtl">
             {displayedArabic}
           </p>
 
@@ -500,9 +500,9 @@ export default function LearnClient({
               <button
                 type="button"
                 onClick={() => setShowHarakat((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
-                {showHarakat ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                {showHarakat ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 {showHarakat ? 'Hide Harakat' : 'Show Harakat'}
               </button>
             )}
@@ -510,9 +510,9 @@ export default function LearnClient({
               <button
                 type="button"
                 onClick={() => setShowEnglish((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
-                {showEnglish ? <EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> : <Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                {showEnglish ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 {showEnglish ? 'Hide English' : 'Show English'}
               </button>
             )}
@@ -520,7 +520,7 @@ export default function LearnClient({
               <button
                 type="button"
                 onClick={() => setShowTransliteration((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
                 {showTransliteration ? 'Hide Pronunciation' : 'Show Pronunciation'}
               </button>
@@ -528,18 +528,18 @@ export default function LearnClient({
           </div>
 
           {showEnglish && currentItem.content_english && (
-            <p className="text-base text-[var(--ink-primary)] font-semibold">
+            <p className="text-lg sm:text-xl text-[var(--ink-primary)] font-semibold">
               {currentItem.content_english}
             </p>
           )}
           {showTransliteration && currentItem.content_transliteration && (
-            <p className="text-sm text-[var(--ink-muted)] italic">
+            <p className="text-base text-[var(--ink-muted)] italic">
               {currentItem.content_transliteration}
             </p>
           )}
 
           {currentItem.cultural_note && (
-            <div className="mt-2 rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-3.5 py-2 text-xs text-[var(--accent-secondary-ink)] text-left leading-relaxed">
+            <div className="mt-2 rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-4 py-3 text-sm text-[var(--accent-secondary-ink)] text-left leading-relaxed">
               <span className="font-semibold">Cultural note:</span> {currentItem.cultural_note}
             </div>
           )}
@@ -559,14 +559,14 @@ export default function LearnClient({
                   sendTurn(inputText, lastAudio);
                 }
               }}
-              className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
+              className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
               placeholder="اكتب ردك بالعربية أو استخدم الميكروفون"
             />
             <button
               type="button"
               onClick={() => sendTurn(inputText, lastAudio)}
               disabled={isAgentReplying || (!inputText.trim() && !lastAudio)}
-              className="inline-flex items-center px-4 py-2.5 min-h-[44px] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
+              className="inline-flex items-center px-5 py-3 min-h-[46px] text-base bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-45 text-[var(--accent-primary-ink)] font-semibold rounded-xl transition-colors shrink-0 touch-manipulation"
             >
               <Send className="w-4 h-4 mr-1.5" aria-hidden="true" />
               Send
@@ -612,7 +612,7 @@ export default function LearnClient({
                 key={idx}
                 type="button"
                 onClick={() => setInputText(prompt)}
-                className="text-xs px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
+                className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
               >
                 {prompt}
               </button>
@@ -640,19 +640,19 @@ export default function LearnClient({
             {conversationHistory.map((turn, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex justify-end">
-                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-2.5 max-w-[85%] text-sm">
-                    <p className="font-arabic">{turn.user.text}</p>
+                  <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
+                    <p className="font-arabic text-lg">{turn.user.text}</p>
                     {turn.user.hasAudio && (
-                      <span className="block text-[11px] opacity-80 mt-0.5">
+                      <span className="block text-xs opacity-85 mt-0.5">
                         Voice recording analyzed
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 space-y-2.5">
+                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-base text-[var(--ink-primary)] font-arabic font-semibold" dir="rtl">
+                    <p className="text-xl sm:text-2xl text-[var(--ink-primary)] font-arabic font-semibold leading-[1.75]" dir="rtl">
                       {turn.agent.response}
                     </p>
                     <ArabicSpeakButton
@@ -663,13 +663,13 @@ export default function LearnClient({
                   </div>
 
                   {turn.agent.translation && (
-                    <p className="text-sm text-[var(--ink-secondary)]">{turn.agent.translation}</p>
+                    <p className="text-base text-[var(--ink-secondary)]">{turn.agent.translation}</p>
                   )}
 
                   {turn.agent.teaching && turn.agent.teaching.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
+                    <div className="space-y-2 pt-1">
                       {turn.agent.teaching.map((tip, tIdx) => (
-                        <div key={tIdx} className="flex items-start gap-2 text-xs text-[var(--ink-secondary)]">
+                        <div key={tIdx} className="flex items-start gap-2 text-sm text-[var(--ink-secondary)]">
                           <span
                             className={`px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
                               TEACHING_BADGE_STYLES[tip.type] || 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'

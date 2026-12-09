@@ -1,10 +1,12 @@
 import { buildAudioUploadFile, MAX_AUDIO_BYTES, normalizeAudioMime, validateAudioBlob } from './audio';
 import {
   AIProviderRateLimitError,
+  buildWavFromPcm16,
   generateResponse,
   hasLiveAIProvider,
   resolveLLMProvider,
   resolveSTTProvider,
+  synthesizeArabicSpeech,
   transcribeAudio,
 } from './providers';
 
@@ -197,5 +199,52 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(body.get('model')).toBe('whisper-large-v3-turbo');
     expect(body.get('language')).toBe('ar');
     expect((body.get('file') as File).name).toBe('recording.mp4');
+  });
+
+  it('builds a valid RIFF WAV header from PCM16 audio and falls over from Groq Orpheus to Gemini TTS', async () => {
+    const pcm = Buffer.from([1, 2, 3, 4]);
+    const wav = buildWavFromPcm16(pcm);
+    expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
+    expect(wav.readUInt32LE(40)).toBe(4);
+
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: async () => '{"error":{"message":"requires terms acceptance"}}',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/l16; rate=24000; channels=1',
+                      data: pcm.toString('base64'),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const synthesized = await synthesizeArabicSpeech('مَرْحَبًا');
+    expect(synthesized.contentType).toBe('audio/wav');
+    expect(synthesized.buffer.toString('ascii', 0, 4)).toBe('RIFF');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect((mockFetch.mock.calls[0] as [string])[0]).toBe('https://api.groq.com/openai/v1/audio/speech');
+    expect((mockFetch.mock.calls[1] as [string])[0]).toContain('gemini-3.8-flash-lite-tts:generateContent');
   });
 });

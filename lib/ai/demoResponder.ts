@@ -1,4 +1,5 @@
 import type { AgentResponse, TeachingAction } from '@/types/agent';
+import { DEMO_SHOWCASE_PRESETS } from './speechPresets';
 
 export interface DemoScenario {
   id: string;
@@ -12,74 +13,17 @@ export interface DemoScenario {
   speechLang: string;
 }
 
-export const DEMO_SCENARIOS: DemoScenario[] = [
-  {
-    id: 'greeting',
-    label: 'Greeting',
-    dialectLabel: 'Gulf Shared',
-    arabic: 'مرحباً، كيف حالك؟',
-    arabicVocalized: 'مَرْحَبًا، كَيْفَ حَالُكَ؟',
-    english: 'Hello, how are you?',
-    transliteration: 'Marhaban, kayfa haluk?',
-    culturalNote: 'Widely understood everywhere across the GCC; locals appreciate a relaxed smile before asking about family or work.',
-    speechLang: 'ar-AE',
-  },
-  {
-    id: 'omani-greeting',
-    label: 'Omani Greeting',
-    dialectLabel: 'Omani',
-    arabic: 'هلا والله، مو أخبارك؟',
-    arabicVocalized: 'هَلَا وَاللَّه، مُو أَخْبَارَك؟',
-    english: 'Hey there, how are things with you?',
-    transliteration: 'Hala wallah, mo akhbarak?',
-    culturalNote: 'Signature Muscat & Omani warm opener — replying "Al-hamdulillah tamam" fits almost any situation.',
-    speechLang: 'ar-OM',
-  },
-  {
-    id: 'coffee',
-    label: 'Ordering Coffee',
-    dialectLabel: 'Gulf',
-    arabic: 'أريد قهوة، من فضلك.',
-    arabicVocalized: 'أُرِيدُ قَهْوَةً، مِنْ فَضْلِكَ.',
-    english: 'I would like coffee, please.',
-    transliteration: 'Uridu qahwa, min fadlik.',
-    culturalNote: 'In local cafés, swapping "Uridu" for "Abghi" (Khaleeji) or "Baghayt" (Omani) sounds immediately local.',
-    speechLang: 'ar-AE',
-  },
-  {
-    id: 'gcc-office',
-    label: 'GCC Office',
-    dialectLabel: 'Workplace',
-    arabic: 'عندنا اجتماع الساعة عشرة.',
-    arabicVocalized: 'عِنْدَنَا اجْتِمَاعٌ السَّاعَةَ عَشْرَة.',
-    english: 'We have a meeting at ten.',
-    transliteration: 'Indana ijtima‘ as-sa‘ah ashara.',
-    culturalNote: 'In Gulf workplaces, colleagues often offer tea or Arabic coffee ("tfaḍḍal qahwa") before jumping into the agenda.',
-    speechLang: 'ar-AE',
-  },
-  {
-    id: 'directions',
-    label: 'Asking Directions',
-    dialectLabel: 'Visitor',
-    arabic: 'أين أقرب مطعم؟',
-    arabicVocalized: 'أَيْنَ أَقْرَبُ مَطْعَمٍ؟',
-    english: 'Where is the nearest restaurant?',
-    transliteration: 'Ayna aqrab mat‘am?',
-    culturalNote: 'With drivers and waiters across the Gulf, "Wayn..." (where) + landmarks works fast and naturally.',
-    speechLang: 'ar-AE',
-  },
-  {
-    id: 'thanks',
-    label: 'Gratitude',
-    dialectLabel: 'All GCC',
-    arabic: 'شكراً جزيلاً لك.',
-    arabicVocalized: 'شُكْرًا جَزِيلًا لَكَ.',
-    english: 'Thank you very much.',
-    transliteration: 'Shukran jazilan lak.',
-    culturalNote: 'Pair with "Ya‘tik al-afiyah" (May God give you health) when thanking security guards, drivers, or coworkers.',
-    speechLang: 'ar-AE',
-  },
-];
+export const DEMO_SCENARIOS: DemoScenario[] = DEMO_SHOWCASE_PRESETS.map((preset) => ({
+  id: preset.id,
+  label: preset.tag,
+  dialectLabel: preset.dialectLabel,
+  arabic: preset.arabic,
+  arabicVocalized: preset.arabicVocalized,
+  english: preset.english,
+  transliteration: preset.transliteration,
+  culturalNote: preset.culturalNote,
+  speechLang: preset.speechLang,
+}));
 
 export type DemoAgentReply = Pick<
   AgentResponse,

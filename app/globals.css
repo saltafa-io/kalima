@@ -122,6 +122,8 @@ body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   min-height: 100dvh;
+  font-size: 16px;
+  line-height: 1.55;
 }
 
 /* Ensure native select menus stay legible on dark themes in Windows/Desktop browsers */
@@ -132,6 +134,7 @@ select option {
 
 .font-arabic {
   font-family: var(--font-noto-arabic), sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 .tabular-nums {

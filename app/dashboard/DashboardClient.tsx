@@ -238,11 +238,11 @@ export default function DashboardClient({
                         <h3 className="text-xl font-bold text-[var(--ink-primary)]">
                           {item.curriculum_name}
                         </h3>
-                        <p className="text-sm text-[var(--ink-secondary)]">
+                        <p className="text-base text-[var(--ink-secondary)]">
                           {item.curriculum_description}
                         </p>
                         {!isCompleted && item.next_lesson_title && (
-                          <p className="text-xs text-[var(--ink-muted)] pt-1">
+                          <p className="text-sm text-[var(--ink-muted)] pt-1">
                             Next up:{' '}
                             <span className="font-semibold text-[var(--ink-primary)]">
                               {item.next_lesson_title}

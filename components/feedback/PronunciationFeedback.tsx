@@ -40,8 +40,8 @@ const PronunciationFeedback: React.FC<PronunciationFeedbackProps> = ({ feedback 
 
       {corrections && corrections.length > 0 && (
         <div className="mt-2">
-          <h5 className="text-xs font-semibold text-[var(--ink-secondary)]">Corrections:</h5>
-          <ul className="list-disc list-inside text-xs text-[var(--ink-secondary)] font-mono mt-0.5">
+          <h5 className="text-sm font-semibold text-[var(--ink-secondary)]">Corrections:</h5>
+          <ul className="list-disc list-inside text-sm text-[var(--ink-secondary)] font-mono mt-0.5">
             {corrections.map((correction, i) => (
               <li key={i}>{correction}</li>
             ))}
@@ -51,8 +51,8 @@ const PronunciationFeedback: React.FC<PronunciationFeedbackProps> = ({ feedback 
 
       {tips && tips.length > 0 && (
         <div className="mt-2">
-          <h5 className="text-xs font-semibold text-[var(--ink-secondary)]">Coaching Note:</h5>
-          <ul className="list-disc list-inside text-xs text-[var(--ink-secondary)] mt-0.5">
+          <h5 className="text-sm font-semibold text-[var(--ink-secondary)]">Coaching Note:</h5>
+          <ul className="list-disc list-inside text-sm text-[var(--ink-secondary)] mt-0.5">
             {tips.map((tip, i) => (
               <li key={i}>{tip}</li>
             ))}

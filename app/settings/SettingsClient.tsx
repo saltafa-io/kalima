@@ -288,7 +288,7 @@ export default function SettingsClient({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Enter your name…"
-                  className="w-full px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
+                  className="w-full px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
                   required
                 />
               </div>
@@ -304,7 +304,7 @@ export default function SettingsClient({
                   type="email"
                   value={initialProfile.email}
                   disabled
-                  className="w-full px-3.5 py-2.5 border border-[var(--border-default)] rounded-xl bg-[var(--bg-subtle)]/60 text-[var(--ink-muted)] cursor-not-allowed"
+                  className="w-full px-3.5 py-3 text-base border border-[var(--border-default)] rounded-xl bg-[var(--bg-subtle)]/60 text-[var(--ink-muted)] cursor-not-allowed"
                 />
               </div>
             </div>
@@ -352,7 +352,7 @@ export default function SettingsClient({
                 id="profile-gcc-country"
                 value={gccCountry}
                 onChange={(e) => handleCountryChange(e.target.value as GCCCountry)}
-                className="w-full px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-sm font-medium text-[var(--ink-primary)]"
+                className="w-full px-3.5 py-3 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base font-medium text-[var(--ink-primary)]"
               >
                 {GCC_COUNTRY_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -473,7 +473,7 @@ export default function SettingsClient({
                     }
                   }}
                   placeholder="Add a learning goal (e.g. Order coffee in Muscat)…"
-                  className="flex-1 min-w-0 px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
+                  className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
                 />
                 <button
                   type="button"

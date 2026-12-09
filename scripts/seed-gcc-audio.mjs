@@ -86,7 +86,7 @@ function buildWavFromPcm16(pcmBuffer, sampleRate = 24000, channels = 1, bitsPerS
   return Buffer.concat([header, pcmBuffer]);
 }
 
-async function synthesizeWithGeminiTts(text, dialect, apiKey, model) {
+async function synthesizeWithGeminiTts(text, _dialect, apiKey, model) {
   const dialectHint =
     dialect === 'omani'
       ? 'Muscat Omani spoken Arabic'
@@ -94,6 +94,7 @@ async function synthesizeWithGeminiTts(text, dialect, apiKey, model) {
         ? 'clear Modern Standard Arabic'
         : 'natural Gulf Khaleeji spoken Arabic';
 
+  const voiceName = process.env.GEMINI_TTS_VOICE || 'Orus';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -102,18 +103,24 @@ async function synthesizeWithGeminiTts(text, dialect, apiKey, model) {
       'x-goog-api-key': apiKey,
     },
     body: JSON.stringify({
+      // Pass pure vocalized Arabic only so the TTS model never speaks prompt instructions aloud
       contents: [
         {
           role: 'user',
           parts: [
             {
-              text: `Read this phrase aloud clearly in ${dialectHint}: ${text}`,
+              text,
             },
           ],
         },
       ],
       generationConfig: {
         responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName },
+          },
+        },
       },
     }),
   });
@@ -175,7 +182,7 @@ async function main() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
-  const ttsModel = process.env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+  const ttsModel = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts';
 
   if (!supabaseUrl || !serviceKey) {
     console.error(

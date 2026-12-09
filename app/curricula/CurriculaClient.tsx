@@ -163,8 +163,8 @@ export default function CurriculaClient({
 
       {/* Filters & Search */}
       <div className="surface-card rounded-3xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)] mr-1">
+          <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-[var(--ink-muted)] mr-1">
             Focus:
           </span>
           {FOCUS_FILTERS.map((filter) => (
@@ -172,7 +172,7 @@ export default function CurriculaClient({
               key={filter.value}
               type="button"
               onClick={() => setFocusFilter(filter.value)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors touch-manipulation ${
+              className={`px-3.5 py-2 min-h-[38px] text-sm font-semibold rounded-full border transition-colors touch-manipulation ${
                 focusFilter === filter.value
                   ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                   : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
@@ -184,7 +184,7 @@ export default function CurriculaClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)] mr-1">
+          <span className="text-sm font-semibold text-[var(--ink-muted)] mr-1">
             Level:
           </span>
           {['all', 'beginner', 'intermediate', 'advanced'].map((level) => (
@@ -192,7 +192,7 @@ export default function CurriculaClient({
               key={level}
               type="button"
               onClick={() => setLevelFilter(level)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors touch-manipulation ${
+              className={`px-3.5 py-2 min-h-[38px] text-sm font-semibold rounded-full border transition-colors touch-manipulation ${
                 levelFilter === level
                   ? 'bg-[var(--accent-secondary)] text-white border-[var(--accent-secondary)]'
                   : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
@@ -206,7 +206,7 @@ export default function CurriculaClient({
         <div className="flex flex-col sm:flex-row gap-3 pt-1">
           <div className="relative flex-1 min-w-0">
             <Search
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)]"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--ink-muted)]"
               aria-hidden="true"
             />
             <input
@@ -215,14 +215,14 @@ export default function CurriculaClient({
               placeholder="Search by name or description..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full py-2.5 pl-10 pr-4 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-sm text-[var(--ink-primary)]"
+              className="w-full py-3 pl-11 pr-4 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base text-[var(--ink-primary)]"
             />
           </div>
           <select
             aria-label="Sort curricula"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'recommended' | 'name' | 'level')}
-            className="w-full sm:w-auto px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-sm font-medium text-[var(--ink-primary)]"
+            className="w-full sm:w-auto px-4 py-3 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base font-medium text-[var(--ink-primary)]"
           >
             <option value="recommended">Sort by Recommended</option>
             <option value="name">Sort by Name</option>
@@ -266,7 +266,7 @@ export default function CurriculaClient({
                   <h2 className="text-xl font-bold text-[var(--ink-primary)]">
                     {curriculum.name}
                   </h2>
-                  <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                  <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
                     {curriculum.description}
                   </p>
                 </div>
