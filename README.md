@@ -16,7 +16,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 - **Framework**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & Database**: Supabase (Google OAuth, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: Google Gemini Flash (free tier LLM), Groq Whisper (`whisper-large-v3-turbo` STT), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: Google Gemini (`gemini-4-hydrogen` with automatic `gemini-flash-lite-latest` / `gemini-3.5-flash-lite` failover for LLM replies), Groq Whisper (`whisper-large-v3-turbo` STT when audio is uploaded on `/learn`), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Testing & CI**: Jest (`ts-jest`), Playwright (`@playwright/test`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
 
 ## Quick Start
@@ -38,11 +38,13 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
    NEXT_PUBLIC_AI_MODE=mock
    AI_DAILY_TURN_LIMIT=15
    GEMINI_API_KEY=your-google-ai-studio-key
+   GEMINI_MODEL=gemini-4-hydrogen
    GROQ_API_KEY=your-groq-api-key
+   GROQ_STT_MODEL=whisper-large-v3-turbo
    ```
 
    - Keep `NEXT_PUBLIC_AI_MODE=mock` for offline local testing without external API calls.
-   - Switch to `NEXT_PUBLIC_AI_MODE=real` with free `GEMINI_API_KEY` and `GROQ_API_KEY` (no card required) — or optional `OPENAI_API_KEY` — for live chat and Arabic voice transcription.
+   - Switch to `NEXT_PUBLIC_AI_MODE=real` with free `GEMINI_API_KEY` and `GROQ_API_KEY` (no card required) — or optional `OPENAI_API_KEY` — for live chat (`Gemini`) and Arabic voice transcription (`Groq` `whisper-large-v3-turbo` on `/learn` voice uploads; `/demo` stays simulated).
 
 3. **Database schema & migrations**:
 

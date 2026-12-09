@@ -82,7 +82,7 @@ kalima/
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
 │   │   ├── openai.ts               # Optional OpenAI transport wrapper (chat, STT, TTS) + mock fallback.
-│   │   ├── providers.ts            # $0 Gemini Flash + Groq Whisper + OpenAI + mock provider router.
+│   │   ├── providers.ts            # $0 Gemini (gemini-4-hydrogen / flash-lite failover) + Groq Whisper + OpenAI router.
 │   │   └── providers.test.ts       # Unit tests for audio validation and Gemini/Groq HTTP contracts.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
