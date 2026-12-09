@@ -17,6 +17,9 @@ test.describe('Landing Page & Authentication Guards', () => {
 
     await expect(page.getByRole('heading', { name: 'Features' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Try a Demo' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Designed for Expats & Visitors in the GCC' })
+    ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Free during Beta' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible();
 
@@ -58,6 +61,7 @@ test.describe('Landing Page & Authentication Guards', () => {
       await expect(
         page.getByRole('heading', { name: /كليمة - تسجيل الدخول/ })
       ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     }
   });
 

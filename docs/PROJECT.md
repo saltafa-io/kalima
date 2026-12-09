@@ -1,6 +1,6 @@
 ## Kalima — Project Documentation
 
-Last updated: 2026-12-08
+Last updated: 2026-12-09
 
 This document describes Kalima's architecture, live database model, client/server flows, environment/deployment configuration, testing gates, and versioned changelog.
 
@@ -13,7 +13,7 @@ Kalima is an AI-powered platform for learning and practicing spoken Arabic. Lear
 - **Frontend**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & DB**: Supabase (`@supabase/ssr`, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: OpenAI (`gpt-4-1106-preview`, `whisper-1`, `tts-1`), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: OpenAI (`gpt-4.1-mini` / `gpt-transcribe` / `tts-1` configurable defaults via env), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Hosting**: Vercel
 
 ## Project File Structure
@@ -53,9 +53,8 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
    - `/curricula` lists courses (`CurriculaClient.tsx`); `/curricula/[curriculumId]` shows all lessons, completion status, best scores, and Review/Practice links.
    - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items server-side (`content_arabic`, `content_english`, `content_transliteration`), plays Arabic TTS (`ArabicSpeakButton`), captures voice/text via `VoiceRecorder`, sends multi-turn history to `POST /api/agent`, and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
 3. **Speech Processing & Voice Recording**
-   - `VoiceRecorder` pairs optional `SpeechRecognition` live transcription with `MediaRecorder` audio capture (MIME fallback + 60s max cap + self-playback preview + error retry). When `SpeechRecognition` is absent, `MediaRecorder` still captures audio for server analysis.
-   - `POST /api/speech` validates multipart audio (`5 MB` max) and supports `mock` (`simulateTranscription`) or `real` (`whisper-1`) modes.
-   - `POST /api/tts` provides authenticated OpenAI `tts-1` fallback audio when `NEXT_PUBLIC_AI_MODE=real`.
+   - `VoiceRecorder` pairs optional `SpeechRecognition` live transcription with `MediaRecorder` audio capture (MIME fallback + 60s max cap + self-playback preview + error retry). When `SpeechRecognition` is absent, `MediaRecorder` still captures audio for server analysis via `POST /api/agent`.
+   - `POST /api/tts` provides authenticated OpenAI TTS fallback audio when `NEXT_PUBLIC_AI_MODE=real`.
 4. **Unauthenticated Demo (`/demo`)**
    - `/demo` pairs starter Arabic phrases, browser `speechSynthesis`, `VoiceRecorder`, and `POST /api/demo` (`lib/ai/demoResponder.ts`) to showcase multi-turn tutor replies and mock pronunciation scoring without requiring sign-in.
 
@@ -95,6 +94,9 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Changelog (versioned entries)
 
+- 2026-12-09 v0.9.24 — Chore(phase-0): Clean legacy dependencies, retired AI model ID, unauthenticated speech route, CSS/TS config, and honest GCC beta landing copy
+  - Files changed: `app/api/speech/route.ts` (removed), `tailwind.config.js` (removed), `package.json`, `package-lock.json`, `app/auth/AuthClient.tsx`, `lib/ai/openai.ts`, `app/layout.tsx`, `app/globals.css`, `tsconfig.json`, `components/landing-page.tsx`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Remove the unused unauthenticated `/api/speech` endpoint, drop `@supabase/auth-ui-react` (which bundled duplicate React 18 under React 19) and `@humanwhocodes/retry`, replace the retired `gpt-4-1106-preview` model ID and unused `analyzePromptStructure`, load `Noto Sans Arabic` via `next/font/google`, remove Tailwind v3 config and global CSS transition wildcards, bump TS target to `ES2022`, and align landing page copy with the GCC (Gulf & Omani) early beta focus without unverified metrics or placeholder testimonials.
 - 2026-12-08 v0.9.23 — UX & Scoring: Persist Join Beta waitlist signups, remove landing splash delay, and normalize Arabic pronunciation scoring
   - Files changed: `supabase/migrations/20261208013000_create_beta_waitlist.sql` (new), `Consolidated SQL Scripts.txt`, `app/api/waitlist/route.ts` (new), `components/landing-page.tsx`, `lib/analysis/pronunciation.ts`, `lib/analysis/pronunciation.test.ts`, `lib/ai/agent.ts`, `app/api/demo/route.ts`, `e2e/support/mockSupabaseServer.mjs`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Replace placeholder Join Beta modal with validated `/api/waitlist` persistence into write-only `public.beta_waitlist`, remove the 1-second landing splash screen so `/` renders immediately, and add Arabic diacritic/punctuation normalization + graded orthographic variant scoring + word-level correction hints in pronunciation evaluation.

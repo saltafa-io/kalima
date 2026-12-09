@@ -1,11 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&display=swap');
-
 @import "tailwindcss";
 
+@theme {
+  --font-arabic: var(--font-noto-arabic), sans-serif;
+}
 
 /* Arabic font class */
 .font-arabic {
-  font-family: 'Noto Sans Arabic', sans-serif;
+  font-family: var(--font-noto-arabic), sans-serif;
 }
 
 /* Custom scrollbar */
@@ -26,13 +27,8 @@
   background: #a1a1a1;
 }
 
-/* Smooth animations */
-* {
-  transition: all 0.2s ease-in-out;
-}
-
-/* Focus styles for accessibility */
-button:focus {
+/* Accessible keyboard focus indicator */
+button:focus-visible {
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
 }

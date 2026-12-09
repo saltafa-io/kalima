@@ -1,7 +1,9 @@
 import OpenAI from 'openai';
-import { Retrier } from '@humanwhocodes/retry';
 
 let openai: OpenAI | null = null;
+const DEFAULT_CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-4.1-mini';
+const DEFAULT_STT_MODEL = process.env.OPENAI_STT_MODEL || 'gpt-transcribe';
+const DEFAULT_TTS_MODEL = process.env.OPENAI_TTS_MODEL || 'tts-1';
 
 export function isMockAIMode(): boolean {
   return process.env.NEXT_PUBLIC_AI_MODE === 'mock';
@@ -14,7 +16,11 @@ function getOpenAIClient(): OpenAI {
   }
 
   if (!openai) {
-    openai = new OpenAI({ apiKey });
+    openai = new OpenAI({
+      apiKey,
+      maxRetries: 2,
+      timeout: 25_000,
+    });
   }
   return openai;
 }
@@ -81,30 +87,19 @@ export async function generateResponse(
     return buildMockAgentResponse(conversationHistory);
   }
 
-  // Retry on network errors or 5xx server errors from OpenAI
-  const retrier = new Retrier((err: Error) => {
-    // Don't retry on 4xx client errors
-    if (err instanceof OpenAI.APIError && err.status && err.status >= 400 && err.status < 500) {
-      return false;
-    }
-    return true;
-  });
-
   try {
-    return await retrier.retry(async () => {
-      const response = await getOpenAIClient().chat.completions.create({
-        model: 'gpt-4-1106-preview',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...conversationHistory,
-        ],
-        temperature,
-        response_format: { type: 'json_object' },
-        max_tokens: 1000,
-      });
-
-      return response.choices[0].message.content || '{}';
+    const response = await getOpenAIClient().chat.completions.create({
+      model: DEFAULT_CHAT_MODEL,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...conversationHistory,
+      ],
+      temperature,
+      response_format: { type: 'json_object' },
+      max_tokens: 1000,
     });
+
+    return response.choices[0].message.content || '{}';
   } catch (error) {
     console.error('OpenAI API error:', error);
     throw new Error(`Failed to generate response: ${error instanceof Error ? error.message : String(error)}`);
@@ -119,57 +114,22 @@ export async function transcribeAudio(audioBlob: Blob): Promise<string> {
 
     const transcription = await getOpenAIClient().audio.transcriptions.create({
       file: audioFile,
-      model: 'whisper-1',
+      model: DEFAULT_STT_MODEL,
       language: 'ar',
-      response_format: 'verbose_json',
-      timestamp_granularities: ['word'],
+      response_format: 'json',
     });
 
     return transcription.text;
   } catch (error) {
-    console.error('Whisper API error:', error);
+    console.error('Transcription API error:', error);
     throw new Error(`Failed to transcribe audio: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-export async function analyzePromptStructure(prompt: string): Promise<Record<string, unknown>> {
-  if (isMockAIMode()) {
-    return {
-      prompt,
-      difficulty: 'beginner',
-      mode: 'mock',
-    };
-  }
-
-  try {
-    const response = await getOpenAIClient().chat.completions.create({
-      model: 'gpt-4-1106-preview',
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Analyze the given Arabic learning prompt and break it down into grammatical components, difficulty level, and cultural context.',
-        },
-        {
-          role: 'user',
-          content: prompt,
-        },
-      ],
-      temperature: 0.3,
-      response_format: { type: 'json_object' },
-    });
-
-    return JSON.parse(response.choices[0].message.content || '{}');
-  } catch (error) {
-    console.error('Prompt analysis error:', error);
-    throw new Error(`Failed to analyze prompt: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
 export async function synthesizeSpeech(text: string): Promise<ArrayBuffer> {
   try {
     const response = await getOpenAIClient().audio.speech.create({
-      model: 'tts-1',
+      model: DEFAULT_TTS_MODEL,
       voice: 'alloy',
       input: text,
       response_format: 'mp3',

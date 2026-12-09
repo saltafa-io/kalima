@@ -55,11 +55,10 @@ kalima/
 │   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads.
 │   │   ├── progress/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
-│   │   ├── speech/route.ts         # API for speech processing (mock or Whisper transcription).
 │   │   ├── tts/route.ts            # Authenticated OpenAI TTS fallback endpoint.
 │   │   └── waitlist/route.ts       # Public POST endpoint saving beta waitlist signups.
-│   ├── globals.css
-│   ├── layout.tsx                  # Root layout including UserMenu.
+│   ├── globals.css                 # Tailwind v4 setup + Noto Sans Arabic theme font token.
+│   ├── layout.tsx                  # Root layout loading Noto_Sans_Arabic via next/font/google + UserMenu.
 │   └── page.tsx                    # Root landing page.
 ├── components/
 │   ├── auth/UserMenu.tsx           # Route-aware top navbar, account menu, and resilient sign-out.
@@ -74,7 +73,7 @@ kalima/
 │   │   ├── agent.test.ts           # Unit tests for ArabicAIAgent mock/pronunciation/next-steps logic.
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
-│   │   └── openai.ts               # OpenAI client wrapper (GPT-4, Whisper, TTS) + mock mode.
+│   │   └── openai.ts               # OpenAI client wrapper (gpt-4.1-mini/gpt-transcribe defaults) + mock mode.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.

@@ -98,60 +98,53 @@ const LandingPage: React.FC = () => {
 
   const features = [
     {
-      icon: '🎯',
-      title: 'AI-Powered Pronunciation',
-      description: 'Advanced speech recognition technology analyzes your Arabic pronunciation in real-time, providing instant feedback and corrections.',
+      icon: '🌴',
+      title: 'Built for GCC Daily Life',
+      description: 'Focused on practical Gulf (Khaleeji) and Omani spoken Arabic for ordering coffee, riding taxis, navigating souqs, and everyday work conversations.',
     },
     {
       icon: '🗣️',
-      title: 'Voice-First Learning',
-      description: 'Focus on speaking from day one. Our platform prioritizes verbal communication over text-based learning.',
+      title: 'Speak From Day One',
+      description: 'Short, phone-friendly voice and text drills designed to get you speaking real phrases right away instead of memorizing textbook grammar tables.',
     },
     {
-      icon: '📊',
-      title: 'Progress Tracking',
-      description: 'Detailed analytics show your improvement over time, highlighting strengths and areas for focused practice.',
+      icon: '🎧',
+      title: 'Listen & Shadow Naturally',
+      description: 'Hear every Arabic phrase clearly alongside transliteration and English meaning so you can practice anywhere on your phone.',
     },
     {
-      icon: '🌍',
-      title: 'Multiple Dialects',
-      description: 'Learn Modern Standard Arabic and regional dialects with native speaker audio examples.',
+      icon: '🇴🇲',
+      title: 'Gulf & Omani Context',
+      description: 'Tailored to real conversations across the UAE, Saudi Arabia, Oman, Qatar, Kuwait, and Bahrain — not just formal newsroom Arabic.',
     },
     {
       icon: '📱',
-      title: 'Mobile Optimized',
-      description: 'Practice anywhere, anytime with our responsive web app that works seamlessly on all devices.',
+      title: 'Mobile-First Web Beta',
+      description: 'Open on iPhone Safari or Android Chrome with zero app-store install friction — save your progress across devices.',
     },
     {
-      icon: '⚡',
-      title: 'Instant Feedback',
-      description: 'Get immediate pronunciation scores and suggestions for improvement with our advanced AI analysis.',
+      icon: '🧭',
+      title: 'Gentle Guided Feedback',
+      description: 'See word-by-word comparison against target phrases and follow clear conversational hints to build confidence step by step.',
     },
   ];
 
-  const testimonials = [
+  const gccTracks = [
     {
-      text: '“Kalima has transformed how I learn Arabic. The instant feedback on my pronunciation has accelerated my progress tremendously.”',
-      author: 'Sarah M.',
-      role: 'Language Student',
+      badge: 'Visitor Survival',
+      title: '7-Day Essentials',
+      description: 'Airport greetings, Careem & taxi directions, ordering karak/coffee, souq prices, and polite cultural replies.',
     },
     {
-      text: '“As an Arabic teacher, I recommend Kalima to all my students. The AI feedback is surprisingly accurate and helpful.”',
-      author: 'Ahmed K.',
-      role: 'Arabic Teacher',
+      badge: 'Expat Daily Life',
+      title: 'Living & Working in the GCC',
+      description: 'Building security, deliveries, clinic visits, office small talk, and majlis hospitality etiquette.',
     },
     {
-      text: "“I've tried many language apps, but none focus on pronunciation like Kalima. It's exactly what I needed to improve my speaking.”",
-      author: 'Maria L.',
-      role: 'Business Professional',
+      badge: 'Omani Track',
+      title: 'Everyday Omani Expressions',
+      description: 'Local greetings, polite phrases, and everyday spoken vocabulary used across Muscat and Oman.',
     },
-  ];
-
-  const stats = [
-    { value: '95%', label: 'Pronunciation Accuracy' },
-    { value: '10K+', label: 'Words & Phrases' },
-    { value: '50+', label: 'Interactive Lessons' },
-    { value: '24/7', label: 'AI Tutor Available' },
   ];
 
   return (
@@ -194,12 +187,15 @@ const LandingPage: React.FC = () => {
         <div className="absolute top-60 right-10 text-white/10 text-6xl font-arabic animate-bounce delay-1000">شكرا</div>
         <div className="absolute bottom-20 left-20 text-white/10 text-6xl font-arabic animate-bounce delay-2000">أهلا</div>
         <div className="text-center text-white px-4">
+          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-white/15 border border-white/25 mb-5">
+            Early Beta • Gulf &amp; Omani Focus
+          </span>
           <h1 className="text-4xl md:text-6xl font-bold mb-6">Speak Arabic with confidence</h1>
           <div className="font-arabic text-2xl md:text-4xl mb-6 opacity-95" dir="rtl">
-            تحدث بالعربية بثقة — ممارسة حوارية مدعومة بالذكاء الاصطناعي
+            تكلّم بالعربية بثقة — للعرب المقيمين والزائرين في الخليج وعُمان
           </div>
           <p className="text-lg md:text-xl mb-8 max-w-2xl mx-auto opacity-90">
-            Personalized, voice-first lessons and AI conversation partners help you build real speaking skills — practice dialogues, role-play real situations, and get gentle feedback to improve.
+            Mobile-first spoken Arabic practice built for GCC expats and visitors — start with real Gulf (Khaleeji) and Omani everyday phrases, listen clearly, and role-play common daily situations.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button
@@ -257,32 +253,23 @@ const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Testimonials Section */}
+      {/* GCC Focus Section */}
       <section className="py-20 bg-gray-50">
-        <div className="container mx-auto px-4 max-w-4xl">
-          <h2 className="text-3xl font-bold text-center mb-12">What Users Say</h2>
-          {testimonials.map(({ text, author, role }, i) => (
-            <blockquote
-              key={i}
-              className="mb-10 bg-white rounded-lg p-8 shadow-md italic text-gray-700 relative"
-            >
-              <p className="mb-4">{text}</p>
-              <footer className="font-semibold text-gray-900">
-                {author}, <span className="text-sm font-normal text-gray-600">{role}</span>
-              </footer>
-            </blockquote>
-          ))}
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className="py-20 bg-white">
         <div className="container mx-auto px-4 max-w-5xl">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-center">
-            {stats.map(({ value, label }) => (
-              <div key={label} className="border rounded-lg p-6 shadow-sm hover:shadow-md transition">
-                <div className="text-3xl font-bold text-blue-600 mb-2">{value}</div>
-                <div className="text-gray-600 font-semibold">{label}</div>
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold text-gray-900 mb-3">Designed for Expats &amp; Visitors in the GCC</h2>
+            <p className="text-gray-600 max-w-2xl mx-auto">
+              Currently in early beta as we roll out Gulf (Khaleeji) and Omani spoken packs alongside mobile-friendly practice.
+            </p>
+          </div>
+          <div className="grid md:grid-cols-3 gap-6">
+            {gccTracks.map(({ badge, title, description }) => (
+              <div key={title} className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                <span className="inline-block px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 mb-3">
+                  {badge}
+                </span>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
+                <p className="text-sm text-gray-600">{description}</p>
               </div>
             ))}
           </div>
@@ -290,23 +277,23 @@ const LandingPage: React.FC = () => {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="py-20 bg-gray-50">
+      <section id="pricing" className="py-20 bg-white">
         <div className="container mx-auto px-4 max-w-3xl text-center">
           <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 mb-3">
             Beta Access
           </span>
           <h2 className="text-3xl font-bold text-gray-900 mb-4">Free during Beta</h2>
           <p className="text-gray-600 mb-8 max-w-xl mx-auto">
-            Get full access to structured Arabic curricula, AI conversation tutors, pronunciation feedback, and progress tracking at no cost while Kalima is in beta.
+            Try guided Arabic phrase practice, interactive voice/text roleplay, and streak tracking on mobile or desktop at no cost while we validate the GCC &amp; Omani beta.
           </p>
           <div className="bg-white rounded-2xl shadow-md border border-gray-200 p-8 max-w-md mx-auto">
             <div className="text-4xl font-bold text-blue-600 mb-2">$0</div>
-            <p className="text-sm text-gray-500 mb-6">Included during beta</p>
+            <p className="text-sm text-gray-500 mb-6">Free during early beta (no card required)</p>
             <ul className="text-sm text-gray-700 space-y-2.5 text-left mb-6">
-              <li>• All Arabic curricula and guided lesson phrases</li>
-              <li>• Voice &amp; text practice with AI conversation feedback</li>
-              <li>• Dialect customization (MSA, Egyptian, Levantine, Gulf)</li>
-              <li>• Streaks, scores, and lesson review tracking</li>
+              <li>• Structured Arabic starter lessons and phrase audio playback</li>
+              <li>• Voice &amp; text conversation practice with gentle hints</li>
+              <li>• Expanding Gulf (Khaleeji) &amp; Omani GCC focus</li>
+              <li>• Lesson completion scores and activity tracking</li>
             </ul>
             <button
               onClick={() => router.push('/auth')}
