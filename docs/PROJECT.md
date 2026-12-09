@@ -82,21 +82,23 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_CXYzSxJzwUdmZhALFxjS77QUdKTT` from `main` @ `3cca8c1`, `READY`)
-- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (switch to `real` and add secret `OPENAI_API_KEY` when enabling live OpenAI GPT-4/Whisper/TTS).
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_D5MHzEW24dDD1SmVHwAQwabHBJwT` from `main` @ `48dba2e`, `READY`)
+- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_AI_MODE=mock` (no paid `OPENAI_API_KEY` set during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
 ## Remaining Roadmap
 
 1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
-2. **Word-Level Whisper Timestamp & Phoneme Feedback**: Upgrade word comparison in `lib/analysis/pronunciation.ts` with Whisper segment/word timestamps and phoneme-level acoustic feedback when running in live OpenAI mode.
-3. **Adaptive Curriculum & Review Scheduling**: Dynamic difficulty adjustment and spaced-repetition review prompts based on historical `best_score`.
+2. **Phase 1 — `$0` Cardless AI Core**: Wire Google AI Studio Free (`Gemini Flash`) + Groq Free (`whisper-large-v3-turbo`) behind provider adapters with persisted session turns and per-user daily quotas.
+3. **Phase 2 — GCC & Omani Starter Tracks**: Add `omani` dialect alongside `gulf`, hide the `10` legacy generic MSA curricula (`is_active = false`), seed starter **Visitor Survival**, **Expat Daily Life**, and **Omani** tracks with harakat/transliteration, and cache static audio in Supabase Storage.
+4. **Phase 3 — Mobile-First Web/PWA Validation**: Optimize `/curricula`, `/learn`, and navigation for mobile browsers (`390px` thumb-first UX + harakat/transliteration toggles) and validate retention with early GCC expats/visitors before paid tiers or native wrappers.
 
 ## Changelog (versioned entries)
 
 - 2026-12-09 v0.9.24 — Chore(phase-0): Clean legacy dependencies, retired AI model ID, unauthenticated speech route, CSS/TS config, and honest GCC beta landing copy
   - Files changed: `app/api/speech/route.ts` (removed), `tailwind.config.js` (removed), `package.json`, `package-lock.json`, `app/auth/AuthClient.tsx`, `lib/ai/openai.ts`, `app/layout.tsx`, `app/globals.css`, `tsconfig.json`, `components/landing-page.tsx`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Remove the unused unauthenticated `/api/speech` endpoint, drop `@supabase/auth-ui-react` (which bundled duplicate React 18 under React 19) and `@humanwhocodes/retry`, replace the retired `gpt-4-1106-preview` model ID and unused `analyzePromptStructure`, load `Noto Sans Arabic` via `next/font/google`, remove Tailwind v3 config and global CSS transition wildcards, bump TS target to `ES2022`, and align landing page copy with the GCC (Gulf & Omani) early beta focus without unverified metrics or placeholder testimonials.
+  - Notes: Verified locally with `next build`, `tsc --noEmit`, `npm run lint`, `6/6` Jest suites (`41/41` tests), `8/8` Playwright Chromium tests, and single `react@19.1.10` / `react-dom@19.1.10` dependency tree. Pushed to `main` (`48dba2e`) with Vercel production deployment `dpl_D5MHzEW24dDD1SmVHwAQwabHBJwT` (`READY`).
 - 2026-12-08 v0.9.23 — UX & Scoring: Persist Join Beta waitlist signups, remove landing splash delay, and normalize Arabic pronunciation scoring
   - Files changed: `supabase/migrations/20261208013000_create_beta_waitlist.sql` (new), `Consolidated SQL Scripts.txt`, `app/api/waitlist/route.ts` (new), `components/landing-page.tsx`, `lib/analysis/pronunciation.ts`, `lib/analysis/pronunciation.test.ts`, `lib/ai/agent.ts`, `app/api/demo/route.ts`, `e2e/support/mockSupabaseServer.mjs`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Replace placeholder Join Beta modal with validated `/api/waitlist` persistence into write-only `public.beta_waitlist`, remove the 1-second landing splash screen so `/` renders immediately, and add Arabic diacritic/punctuation normalization + graded orthographic variant scoring + word-level correction hints in pronunciation evaluation.
