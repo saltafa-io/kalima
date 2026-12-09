@@ -1,0 +1,137 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  buildExchangesFromPersistedTurns,
+  clearLessonConversation,
+  consumeDailyQuota,
+  isUuid,
+  loadLessonConversation,
+  saveConversationTurn,
+} from './conversationService';
+
+describe('conversationService', () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const lessonId = '22222222-2222-4222-8222-222222222222';
+  const itemId = '33333333-3333-4333-8333-333333333333';
+
+  it('validates UUIDs strictly and ignores legacy strings', async () => {
+    expect(isUuid(lessonId)).toBe(true);
+    expect(isUuid('legacy')).toBe(false);
+    expect(isUuid('')).toBe(false);
+
+    const mockSupabase = {} as SupabaseClient;
+    await expect(loadLessonConversation(mockSupabase, userId, 'legacy')).resolves.toEqual([]);
+    await expect(clearLessonConversation(mockSupabase, userId, 'not-a-uuid')).resolves.toBe(false);
+  });
+
+  it('parses consumeDailyQuota RPC array and denial responses', async () => {
+    const rpcMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        data: [{ allowed: true, remaining_ai: 14, remaining_stt: 14, daily_limit: 15 }],
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: [{ allowed: false, remaining_ai: 0, remaining_stt: 0, daily_limit: 15 }],
+        error: null,
+      });
+
+    const supabase = { rpc: rpcMock } as unknown as SupabaseClient;
+
+    await expect(consumeDailyQuota(supabase, true, 15)).resolves.toEqual({
+      allowed: true,
+      remaining: 14,
+      limit: 15,
+    });
+    await expect(consumeDailyQuota(supabase, false, 15)).resolves.toEqual({
+      allowed: false,
+      remaining: 0,
+      limit: 15,
+    });
+  });
+
+  it('loads turns cleanly, normalizes malformed fields, and scopes multi-turn history by itemId', async () => {
+    const sessionChain = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { id: 'sess-1' }, error: null }),
+    };
+    const turnsChain = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockResolvedValue({
+        data: [
+          {
+            id: 't1',
+            item_id: itemId,
+            user_text: 'مرحبا',
+            has_audio: true,
+            agent_response: { response: 'أهلا!', translation: 'Hi!', teaching: null },
+            pronunciation_score: 0.9,
+            created_at: '2026-12-09T10:00:00Z',
+          },
+          {
+            id: 't2',
+            item_id: '44444444-4444-4444-8444-444444444444',
+            user_text: 'شكرا',
+            has_audio: false,
+            agent_response: { response: 'عفوا!', teaching: [] },
+            pronunciation_score: null,
+            created_at: '2026-12-09T10:01:00Z',
+          },
+        ],
+        error: null,
+      }),
+    };
+
+    const supabase = {
+      from: jest.fn((table: string) =>
+        table === 'conversation_sessions' ? sessionChain : turnsChain
+      ),
+    } as unknown as SupabaseClient;
+
+    const loaded = await loadLessonConversation(supabase, userId, lessonId);
+    expect(loaded).toHaveLength(2);
+    expect(loaded[0].agentResponse.teaching).toEqual([]);
+
+    const scoped = buildExchangesFromPersistedTurns(loaded, itemId);
+    expect(scoped).toHaveLength(1);
+    expect(scoped[0].userInput.text).toBe('مرحبا');
+  });
+
+  it('saves session upsert and conversation turn cleanly', async () => {
+    const upsertSelectSingle = jest.fn().mockResolvedValue({ data: { id: 'sess-9' }, error: null });
+    const turnInsertSelectSingle = jest.fn().mockResolvedValue({ data: { id: 'turn-9' }, error: null });
+
+    const supabase = {
+      from: jest.fn((table: string) => {
+        if (table === 'conversation_sessions') {
+          return {
+            upsert: jest.fn(() => ({
+              select: jest.fn(() => ({ single: upsertSelectSingle })),
+            })),
+          };
+        }
+        return {
+          insert: jest.fn(() => ({
+            select: jest.fn(() => ({ single: turnInsertSelectSingle })),
+          })),
+        };
+      }),
+    } as unknown as SupabaseClient;
+
+    const savedId = await saveConversationTurn(supabase, {
+      userId,
+      lessonId,
+      itemId,
+      userText: 'شلونك',
+      hasAudio: false,
+      agentResponse: {
+        response: 'الحمد لله',
+        teaching: [{ type: 'encourage', content: 'Nice!' }],
+      },
+    });
+
+    expect(savedId).toBe('turn-9');
+  });
+});

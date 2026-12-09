@@ -124,6 +124,9 @@ function createInitialState() {
     lesson_items: SEED_LESSON_ITEMS.map((item) => ({ ...item })),
     user_enrollments: [],
     user_lesson_progress: [],
+    conversation_sessions: [],
+    conversation_turns: [],
+    daily_usage_quotas: [],
     beta_waitlist: [],
     revokedTokens: new Set(),
   };
@@ -441,6 +444,34 @@ export function createMockSupabaseServer() {
           sendJson(res, 200, computeNextLessonForEnrollment(state, body.enrollment_id_param, auth.persona.id));
           return;
         }
+        if (rpcName === 'consume_ai_quota') {
+          const today = new Date().toISOString().slice(0, 10);
+          const hasAudio = Boolean(body.p_has_audio);
+          const aiLimit = Math.min(Math.max(Number(body.p_max_ai_turns || 15), 1), 100);
+          const sttLimit = Math.min(Math.max(Number(body.p_max_stt_turns || 15), 1), 100);
+          let quotaRow = state.daily_usage_quotas.find(
+            (q) => q.user_id === auth.persona.id && q.quota_date === today
+          );
+          if (!quotaRow) {
+            quotaRow = { user_id: auth.persona.id, quota_date: today, ai_turns: 0, stt_turns: 0 };
+            state.daily_usage_quotas.push(quotaRow);
+          }
+          const allowed =
+            quotaRow.ai_turns < aiLimit && (!hasAudio || quotaRow.stt_turns < sttLimit);
+          if (allowed) {
+            quotaRow.ai_turns += 1;
+            if (hasAudio) quotaRow.stt_turns += 1;
+          }
+          sendJson(res, 200, [
+            {
+              allowed,
+              remaining_ai: Math.max(0, aiLimit - quotaRow.ai_turns),
+              remaining_stt: Math.max(0, sttLimit - quotaRow.stt_turns),
+              daily_limit: aiLimit,
+            },
+          ]);
+          return;
+        }
 
         sendJson(res, 404, { message: `Unknown RPC: ${rpcName}` });
         return;
@@ -504,6 +535,9 @@ export function createMockSupabaseServer() {
           let scoped = rows;
           if (table === 'profiles') scoped = rows.filter((r) => r.id === auth.persona.id);
           if (table === 'user_enrollments') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'conversation_sessions') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'conversation_turns') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'daily_usage_quotas') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_lesson_progress') {
             const ownedEnrollments = new Set(
               state.user_enrollments.filter((e) => e.user_id === auth.persona.id).map((e) => e.id)
@@ -531,6 +565,10 @@ export function createMockSupabaseServer() {
         }
 
         if (req.method === 'POST') {
+          if (table === 'daily_usage_quotas') {
+            sendJson(res, 403, { code: '42501', message: 'permission denied for table daily_usage_quotas' });
+            return;
+          }
           const payload = await readJsonBody(req);
           const items = Array.isArray(payload) ? payload : [payload];
           const conflictParam = url.searchParams.get('on_conflict') || '';
@@ -581,6 +619,33 @@ export function createMockSupabaseServer() {
             }
           }
           sendJson(res, 200, wantsSingleObject ? updatedRows[0] ?? null : updatedRows);
+          return;
+        }
+
+        if (req.method === 'DELETE') {
+          if (table === 'daily_usage_quotas') {
+            sendJson(res, 403, { code: '42501', message: 'permission denied for table daily_usage_quotas' });
+            return;
+          }
+          let scoped = rows;
+          if (table === 'user_enrollments' || table === 'conversation_sessions' || table === 'conversation_turns') {
+            scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          }
+          const targets = applyPostgrestFilters(scoped, url.searchParams);
+          const targetIds = new Set(targets.map((t) => t.id));
+          for (let i = rows.length - 1; i >= 0; i -= 1) {
+            if (targetIds.has(rows[i].id)) {
+              rows.splice(i, 1);
+            }
+          }
+          if (table === 'conversation_sessions') {
+            for (let i = state.conversation_turns.length - 1; i >= 0; i -= 1) {
+              if (targetIds.has(state.conversation_turns[i].session_id)) {
+                state.conversation_turns.splice(i, 1);
+              }
+            }
+          }
+          sendJson(res, 200, wantsSingleObject ? targets[0] ?? null : targets);
           return;
         }
       }

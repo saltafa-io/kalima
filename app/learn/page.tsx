@@ -6,9 +6,17 @@ import {
   type LessonPracticeData,
 } from '@/lib/services/curriculumService';
 import {
+  getRemainingDailyQuota,
+  isUuid,
+  loadLessonConversation,
+  type PersistedConversationTurn,
+} from '@/lib/services/conversationService';
+import { hasLiveAIProvider } from '@/lib/ai/providers';
+import {
   getProfile,
   getSpeechLanguageForDialect,
 } from '@/lib/services/profileService';
+import type { AIQuotaStatus } from '@/types/agent';
 import LearnClient from './LearnClient';
 
 export const dynamic = 'force-dynamic';
@@ -53,13 +61,29 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
 
   let practiceData: LessonPracticeData | null = null;
   let loadError: string | null = null;
+  let initialTurns: PersistedConversationTurn[] = [];
+  let initialQuota: AIQuotaStatus | null = null;
 
-  if (lessonId) {
+  const validLessonId = lessonId && isUuid(lessonId) ? lessonId : null;
+  const validEnrollmentId = enrollmentId && isUuid(enrollmentId) ? enrollmentId : null;
+  const shouldTrackQuota =
+    hasLiveAIProvider() || process.env.AI_ENFORCE_QUOTA_IN_MOCK === 'true';
+
+  if (validLessonId) {
     try {
-      practiceData = await getLessonForPractice(supabase, user.id, lessonId, enrollmentId);
+      const [loadedPractice, loadedTurns, loadedQuota] = await Promise.all([
+        getLessonForPractice(supabase, user.id, validLessonId, validEnrollmentId),
+        loadLessonConversation(supabase, user.id, validLessonId),
+        shouldTrackQuota ? getRemainingDailyQuota(supabase, user.id) : Promise.resolve(null),
+      ]);
+      practiceData = loadedPractice;
+      initialTurns = loadedTurns;
+      initialQuota = loadedQuota;
     } catch (err) {
       loadError = err instanceof Error ? err.message : 'Failed to load lesson content.';
     }
+  } else if (lessonId) {
+    loadError = 'Invalid lesson identifier.';
   }
 
   // Backward-compatible fallback for legacy ?lessons=[...] URLs when no DB items loaded
@@ -124,5 +148,12 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
     );
   }
 
-  return <LearnClient practiceData={practiceData} speechLang={speechLang} />;
+  return (
+    <LearnClient
+      practiceData={practiceData}
+      speechLang={speechLang}
+      initialTurns={initialTurns}
+      initialQuota={initialQuota}
+    />
+  );
 }

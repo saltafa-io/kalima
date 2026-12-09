@@ -78,6 +78,11 @@ export interface AgentTurnSummary {
   assistantText: string;
 }
 
+export interface AIQuotaStatus {
+  remaining: number;
+  limit: number;
+}
+
 // Response from the AI agent API
 export interface AgentResponse {
   response: string;
@@ -85,6 +90,8 @@ export interface AgentResponse {
   teaching: TeachingAction[];
   nextPrompts?: string[];
   suggestedTopics?: string[];
+  transcribedText?: string;
+  quota?: AIQuotaStatus;
   pronunciationFeedback?: {
     score: number;
     corrections: string[];

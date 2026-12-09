@@ -18,7 +18,8 @@ kalima/
 │   └── migrations/
 │       ├── 20261207232200_add_dialect_fix_activity_stats_and_harden_rls.sql
 │       ├── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
-│       └── 20261208013000_create_beta_waitlist.sql
+│       ├── 20261208013000_create_beta_waitlist.sql
+│       └── 20261209180000_add_conversation_history_and_quotas.sql
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
@@ -69,15 +70,20 @@ kalima/
 │   └── landing-page.tsx            # Marketing landing page component (incl. Free during Beta pricing).
 ├── lib/
 │   ├── ai/
-│   │   ├── agent.ts                # ArabicAIAgent orchestrating LLM, pronunciation, and next steps.
+│   │   ├── agent.ts                # ArabicAIAgent orchestrating providers, pronunciation, and next steps.
 │   │   ├── agent.test.ts           # Unit tests for ArabicAIAgent mock/pronunciation/next-steps logic.
+│   │   ├── audio.ts                # Shared audio MIME normalization, size validation, and filename mapping.
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
-│   │   └── openai.ts               # OpenAI client wrapper (gpt-4.1-mini/gpt-transcribe defaults) + mock mode.
+│   │   ├── openai.ts               # Optional OpenAI transport wrapper (chat, STT, TTS) + mock fallback.
+│   │   ├── providers.ts            # $0 Gemini Flash + Groq Whisper + OpenAI + mock provider router.
+│   │   └── providers.test.ts       # Unit tests for audio validation and Gemini/Groq HTTP contracts.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
 │   ├── services/
+│   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
+│   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, and getNextLesson helpers.
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
 │   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.

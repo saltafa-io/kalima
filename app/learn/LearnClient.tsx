@@ -7,7 +7,8 @@ import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
 import type { LessonPracticeData } from '@/lib/services/curriculumService';
-import type { AgentResponse, TeachingAction } from '@/types/agent';
+import type { PersistedConversationTurn } from '@/lib/services/conversationService';
+import type { AgentResponse, AIQuotaStatus, TeachingAction } from '@/types/agent';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +17,7 @@ import {
   Eye,
   EyeOff,
   Mic,
+  RotateCcw,
   Send,
   Sparkles,
   X,
@@ -24,12 +26,44 @@ import {
 interface LearnClientProps {
   practiceData: LessonPracticeData;
   speechLang: string;
+  initialTurns?: PersistedConversationTurn[];
+  initialQuota?: AIQuotaStatus | null;
 }
 
 type ConversationTurn = {
   user: { text: string; hasAudio: boolean };
   agent: AgentResponse;
 };
+
+const LESSON_FALLBACK_TURN_KEY = '_lesson';
+
+function buildTurnsByItem(turns: PersistedConversationTurn[]): Record<string, ConversationTurn[]> {
+  const grouped: Record<string, ConversationTurn[]> = {};
+  for (const turn of turns) {
+    const key = turn.itemId || LESSON_FALLBACK_TURN_KEY;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push({
+      user: {
+        text: turn.userText,
+        hasAudio: turn.hasAudio,
+      },
+      agent: turn.agentResponse,
+    });
+  }
+  return grouped;
+}
+
+function extractInitialScores(turns: PersistedConversationTurn[]): number[] {
+  const scores: number[] = [];
+  for (const turn of turns) {
+    if (typeof turn.pronunciationScore === 'number') {
+      scores.push(turn.pronunciationScore);
+    } else if (typeof turn.agentResponse.pronunciationFeedback?.score === 'number') {
+      scores.push(turn.agentResponse.pronunciationFeedback.score);
+    }
+  }
+  return scores;
+}
 
 interface CompletionSummary {
   bestScore: number | null;
@@ -47,13 +81,21 @@ const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
   suggest: 'bg-indigo-100 text-indigo-800',
 };
 
-export default function LearnClient({ practiceData, speechLang }: LearnClientProps) {
+export default function LearnClient({
+  practiceData,
+  speechLang,
+  initialTurns = [],
+  initialQuota = null,
+}: LearnClientProps) {
   const router = useRouter();
   const { lesson, items, enrollmentId, progress } = practiceData;
 
   const [currentItemIndex, setCurrentItemIndex] = useState(0);
-  const [conversationHistory, setConversationHistory] = useState<ConversationTurn[]>([]);
+  const [turnsByItem, setTurnsByItem] = useState<Record<string, ConversationTurn[]>>(() =>
+    buildTurnsByItem(initialTurns)
+  );
   const [isAgentReplying, setIsAgentReplying] = useState(false);
+  const [isClearingChat, setIsClearingChat] = useState(false);
   const [inputText, setInputText] = useState('');
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,25 +103,36 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
   const [showEnglish, setShowEnglish] = useState(true);
   const [showTransliteration, setShowTransliteration] = useState(true);
 
-  const [practicedTurnCount, setPracticedTurnCount] = useState(0);
-  const [sessionScores, setSessionScores] = useState<number[]>([]);
+  const [practicedTurnCount, setPracticedTurnCount] = useState(() => initialTurns.length);
+  const [sessionScores, setSessionScores] = useState<number[]>(() =>
+    extractInitialScores(initialTurns)
+  );
+  const [quota, setQuota] = useState<AIQuotaStatus | null>(initialQuota);
   const [isCompleting, setIsCompleting] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<CompletionSummary | null>(null);
 
-  // Reset lesson-local state when advancing to another lesson
+  // Sync state when navigating to a different lesson
   useEffect(() => {
     setCurrentItemIndex(0);
-    setConversationHistory([]);
-    setPracticedTurnCount(0);
-    setSessionScores([]);
+    setTurnsByItem(buildTurnsByItem(initialTurns));
+    setPracticedTurnCount(initialTurns.length);
+    setSessionScores(extractInitialScores(initialTurns));
+    setQuota(initialQuota);
     setCompletionSummary(null);
     setError(null);
     setInputText('');
     setLastAudio(null);
     setIsCompleting(false);
-  }, [lesson.id]);
+    setIsClearingChat(false);
+  }, [lesson.id, initialTurns, initialQuota]);
 
   const currentItem = items[currentItemIndex];
+  const activeTurnKey = currentItem?.id || LESSON_FALLBACK_TURN_KEY;
+  const conversationHistory = turnsByItem[activeTurnKey] || [];
+  const totalSavedTurns = Object.values(turnsByItem).reduce(
+    (sum, list) => sum + list.length,
+    0
+  );
   const isLastItem = currentItemIndex === items.length - 1;
   const canCompleteLesson = practicedTurnCount >= 1;
 
@@ -103,6 +156,9 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
       }
       if (enrollmentId) formData.append('enrollmentId', enrollmentId);
       if (lesson.id && lesson.id !== 'legacy') formData.append('lessonId', lesson.id);
+      if (currentItem?.id && !currentItem.id.startsWith('legacy-')) {
+        formData.append('itemId', currentItem.id);
+      }
 
       const historyPayload = conversationHistory.map((turn) => ({
         userText: turn.user.text,
@@ -120,17 +176,24 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
       });
 
       const data: AgentResponse = await res.json();
+      if (data.quota) {
+        setQuota(data.quota);
+      }
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Agent API request failed');
       }
 
-      setConversationHistory((prev) => [
+      const displayedUserText = trimmedText || data.transcribedText || '(Voice recording)';
+      setTurnsByItem((prev) => ({
         ...prev,
-        {
-          user: { text: trimmedText || '(Voice recording)', hasAudio },
-          agent: data,
-        },
-      ]);
+        [activeTurnKey]: [
+          ...(prev[activeTurnKey] || []),
+          {
+            user: { text: displayedUserText, hasAudio },
+            agent: data,
+          },
+        ],
+      }));
       setPracticedTurnCount((count) => count + 1);
       if (typeof data.pronunciationFeedback?.score === 'number') {
         const score = data.pronunciationFeedback.score;
@@ -146,8 +209,40 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
     }
   };
 
+  const handleClearChat = async () => {
+    if (isClearingChat || isAgentReplying) return;
+    setError(null);
+
+    if (!lesson.id || lesson.id === 'legacy') {
+      setTurnsByItem({});
+      setPracticedTurnCount(0);
+      setSessionScores([]);
+      return;
+    }
+
+    setIsClearingChat(true);
+    try {
+      const res = await fetch(`/api/agent?lessonId=${encodeURIComponent(lesson.id)}`, {
+        method: 'DELETE',
+      });
+      const payload = (await res.json()) as { error?: string; quota?: AIQuotaStatus };
+      if (!res.ok) {
+        throw new Error(payload.error || 'Could not clear saved chat.');
+      }
+      if (payload.quota && quota) {
+        setQuota(payload.quota);
+      }
+      setTurnsByItem({});
+      setPracticedTurnCount(0);
+      setSessionScores([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not clear saved chat.');
+    } finally {
+      setIsClearingChat(false);
+    }
+  };
+
   const handleNextItem = () => {
-    setConversationHistory([]);
     setLastAudio(null);
     setInputText('');
     setError(null);
@@ -157,7 +252,6 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
   };
 
   const handlePreviousItem = () => {
-    setConversationHistory([]);
     setLastAudio(null);
     setInputText('');
     setError(null);
@@ -315,11 +409,29 @@ export default function LearnClient({ practiceData, speechLang }: LearnClientPro
 
         {/* Item Progress Bar */}
         <div className="mb-6">
-          <div className="flex justify-between items-center text-xs text-gray-500 mb-1">
+          <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-500 mb-1">
             <span>
               Phrase {currentItemIndex + 1} of {items.length}
             </span>
-            <span>Practiced turns this session: {practicedTurnCount}</span>
+            <div className="flex items-center gap-3">
+              {quota && (
+                <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">
+                  AI turns left today: {quota.remaining}/{quota.limit}
+                </span>
+              )}
+              <span>Practiced turns this session: {practicedTurnCount}</span>
+              {totalSavedTurns > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearChat}
+                  disabled={isClearingChat}
+                  className="inline-flex items-center gap-1 text-gray-500 hover:text-red-600 disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>{isClearingChat ? 'Clearing...' : 'Clear Chat'}</span>
+                </button>
+              )}
+            </div>
           </div>
           <div className="w-full bg-gray-200 rounded-full h-2">
             <div

@@ -99,4 +99,32 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await expect(page.getByText('Polite Requests')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Review Lessons' })).toBeVisible();
   });
+
+  test('persists /learn conversation turns across reloads and clears history with Clear Chat', async ({
+    page,
+  }) => {
+    await signInAs(page, 'e2e-onboarded-user', '/curricula/00000000-0000-4000-9000-000000000001');
+    await page.getByRole('button', { name: 'Enroll & Start Learning' }).click();
+    await expect(page).toHaveURL(/\/learn\?lessonId=.*&enrollmentId=/);
+
+    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('مرحبا');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+    await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toBeVisible();
+
+    // Reloading /learn restores saved turns from Supabase persistence
+    await page.reload();
+    await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+    await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toBeVisible();
+
+    // Clear Chat removes persisted turns and keeps deletion after reload
+    await page.getByRole('button', { name: 'Clear Chat' }).click();
+    await expect(page.getByText('Practiced turns this session: 0')).toBeVisible();
+    await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText('Practiced turns this session: 0')).toBeVisible();
+    await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toHaveCount(0);
+  });
 });

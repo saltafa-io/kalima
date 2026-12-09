@@ -15,7 +15,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 - **Framework**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & Database**: Supabase (Google OAuth, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: OpenAI (`gpt-4.1-mini` / `gpt-transcribe` / `tts-1` configurable defaults), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: Google Gemini Flash (free tier LLM), Groq Whisper (`whisper-large-v3-turbo` STT), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Testing & CI**: Jest (`ts-jest`), Playwright (`@playwright/test`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
 
 ## Quick Start
@@ -35,11 +35,13 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
    NEXT_PUBLIC_SITE_URL=http://localhost:3000
    NEXT_PUBLIC_AI_MODE=mock
-   OPENAI_API_KEY=your-openai-api-key
+   AI_DAILY_TURN_LIMIT=15
+   GEMINI_API_KEY=your-google-ai-studio-key
+   GROQ_API_KEY=your-groq-api-key
    ```
 
-   - Keep `NEXT_PUBLIC_AI_MODE=mock` for offline local testing without OpenAI API calls.
-   - Switch to `NEXT_PUBLIC_AI_MODE=real` with a valid `OPENAI_API_KEY` for live OpenAI chat, transcription, and TTS.
+   - Keep `NEXT_PUBLIC_AI_MODE=mock` for offline local testing without external API calls.
+   - Switch to `NEXT_PUBLIC_AI_MODE=real` with free `GEMINI_API_KEY` and `GROQ_API_KEY` (no card required) — or optional `OPENAI_API_KEY` — for live chat and Arabic voice transcription.
 
 3. **Database schema & migrations**:
 

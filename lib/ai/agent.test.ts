@@ -1,18 +1,27 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ArabicAIAgent } from './agent';
-import * as openaiModule from './openai';
+import * as providersModule from './providers';
 import * as curriculumService from '../services/curriculumService';
 import type { AgentConfig, ConversationContext } from '../../types/agent';
 
 describe('ArabicAIAgent', () => {
   const originalAiMode = process.env.NEXT_PUBLIC_AI_MODE;
+  const originalGemini = process.env.GEMINI_API_KEY;
+  const originalGroq = process.env.GROQ_API_KEY;
+  const originalOpenAi = process.env.OPENAI_API_KEY;
 
   beforeEach(() => {
     process.env.NEXT_PUBLIC_AI_MODE = 'mock';
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.OPENAI_API_KEY;
   });
 
   afterEach(() => {
     process.env.NEXT_PUBLIC_AI_MODE = originalAiMode;
+    process.env.GEMINI_API_KEY = originalGemini;
+    process.env.GROQ_API_KEY = originalGroq;
+    process.env.OPENAI_API_KEY = originalOpenAi;
     jest.restoreAllMocks();
   });
 
@@ -62,8 +71,8 @@ describe('ArabicAIAgent', () => {
     ]);
   });
 
-  it('includes preferred dialect and user goals in the system prompt', async () => {
-    const generateSpy = jest.spyOn(openaiModule, 'generateResponse').mockResolvedValue(
+  it('includes preferred dialect, user goals, and returns transcribedText when voice is processed', async () => {
+    const generateSpy = jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
       JSON.stringify({
         arabic: 'إزيك النهاردة؟',
         translation: 'How are you today?',
@@ -80,18 +89,23 @@ describe('ArabicAIAgent', () => {
     };
 
     const agent = new ArabicAIAgent(baseConfig, context);
-    const result = await agent.processUserInput('أهلا');
+    const result = await agent.processUserInput(
+      '',
+      new Blob(['audio'], { type: 'audio/webm' }),
+      'أهلا'
+    );
 
     expect(generateSpy).toHaveBeenCalledTimes(1);
     const systemPromptArg = generateSpy.mock.calls[0][0];
     expect(systemPromptArg).toContain('Egyptian (Masri)');
     expect(systemPromptArg).toContain('Travel, Daily conversation');
+    expect(result.transcribedText).toBeTruthy();
     expect(result.translation).toBe('How are you today?');
     expect(result.nextPrompts).toEqual(['الحمد لله']);
   });
 
   it('forwards previousExchanges to generateResponse for multi-turn context', async () => {
-    const generateSpy = jest.spyOn(openaiModule, 'generateResponse').mockResolvedValue(
+    const generateSpy = jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
       JSON.stringify({
         arabic: 'رائع!',
         translation: 'Wonderful!',

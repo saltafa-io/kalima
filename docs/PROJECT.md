@@ -13,7 +13,7 @@ Kalima is an AI-powered platform for learning and practicing spoken Arabic. Lear
 - **Frontend**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & DB**: Supabase (`@supabase/ssr`, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: OpenAI (`gpt-4.1-mini` / `gpt-transcribe` / `tts-1` configurable defaults via env), Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: Google Gemini API Free (`gemini-2.5-flash` structured JSON), Groq API Free (`whisper-large-v3-turbo` STT), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Hosting**: Vercel
 
 ## Project File Structure
@@ -32,7 +32,10 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - `lesson_items`: `id`, `lesson_id`, `order`, `content_arabic`, `content_english`, `content_transliteration`, `created_at`
 - `user_enrollments`: `id`, `user_id`, `curriculum_id`, `status` (`in-progress | completed`), `enrolled_at`, `completed_at`
 - `user_lesson_progress`: `id`, `enrollment_id`, `lesson_id`, `status` (`not-started | in-progress | completed`), `best_score`, `attempts`, `last_attempted_at`, `completed_at`
-- **Trigger, Grants & RPCs**: `handle_new_user()`, `get_user_dashboard_data()`, `get_user_activity_stats(p_user_id)`, `get_next_lesson_for_enrollment(enrollment_id_param)`. Unused `pg_graphql` is dropped, `anon`/`PUBLIC` have zero table/RPC grants, `authenticated` grants match RLS, and `postgres` default privileges opt out of silent public exposure.
+- `conversation_sessions`: `id`, `user_id`, `lesson_id`, `enrollment_id`, `created_at`, `updated_at` (`UNIQUE (user_id, lesson_id)`, user-scoped RLS)
+- `conversation_turns`: `id`, `session_id`, `user_id`, `item_id`, `user_text`, `has_audio`, `agent_response` (jsonb), `pronunciation_score`, `created_at` (RLS enforces both user and parent session ownership)
+- `daily_usage_quotas`: `(user_id, quota_date)` PK, `ai_turns`, `stt_turns`, `updated_at` (read-only `SELECT` to `authenticated`; mutated atomically via `consume_ai_quota`)
+- **Trigger, Grants & RPCs**: `handle_new_user()`, `get_user_dashboard_data()`, `get_user_activity_stats(p_user_id)`, `get_next_lesson_for_enrollment(enrollment_id_param)`, `consume_ai_quota(p_has_audio, p_max_ai_turns, p_max_stt_turns)`. Unused `pg_graphql` is dropped, `anon`/`PUBLIC` have zero table/RPC grants, `authenticated` grants match RLS, and `postgres` default privileges opt out of silent public exposure.
 
 ## Authentication & OAuth Redirects
 
@@ -51,7 +54,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
    - `handle_new_user()` creates a `profiles` row with `level = NULL`. On first visit to `/dashboard`, users with missing `profiles` or `level = NULL` redirect once to `/settings?onboarding=1` (with **Skip for now**).
 2. **Curricula, Syllabus & Lesson Practice**
    - `/curricula` lists courses (`CurriculaClient.tsx`); `/curricula/[curriculumId]` shows all lessons, completion status, best scores, and Review/Practice links.
-   - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items server-side (`content_arabic`, `content_english`, `content_transliteration`), plays Arabic TTS (`ArabicSpeakButton`), captures voice/text via `VoiceRecorder`, sends multi-turn history to `POST /api/agent`, and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
+   - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items and persisted `conversation_turns` server-side, plays Arabic TTS (`ArabicSpeakButton`), captures voice/text via `VoiceRecorder`, sends validated audio/text + `itemId` to `POST /api/agent` (which runs monotonic `consume_ai_quota` when live providers are enabled, calls `Gemini`/`Groq`/`OpenAI`, and stores turns), supports `DELETE /api/agent` (`Clear Chat`), and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
 3. **Speech Processing & Voice Recording**
    - `VoiceRecorder` pairs optional `SpeechRecognition` live transcription with `MediaRecorder` audio capture (MIME fallback + 60s max cap + self-playback preview + error retry). When `SpeechRecognition` is absent, `MediaRecorder` still captures audio for server analysis via `POST /api/agent`.
    - `POST /api/tts` provides authenticated OpenAI TTS fallback audio when `NEXT_PUBLIC_AI_MODE=real`.
@@ -68,7 +71,9 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
   NEXT_PUBLIC_SITE_URL=http://localhost:3000
   NEXT_PUBLIC_AI_MODE=mock
-  OPENAI_API_KEY=
+  AI_DAILY_TURN_LIMIT=15
+  GEMINI_API_KEY=
+  GROQ_API_KEY=
   ```
 
 ## Testing & Quality Gates
@@ -89,12 +94,15 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 ## Remaining Roadmap
 
 1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
-2. **Phase 1 — `$0` Cardless AI Core**: Wire Google AI Studio Free (`Gemini Flash`) + Groq Free (`whisper-large-v3-turbo`) behind provider adapters with persisted session turns and per-user daily quotas.
+2. **Phase 1 — `$0` Cardless AI Core (`v0.9.25` Built Locally)**: Migration `20261209180000_add_conversation_history_and_quotas.sql` pending push (`npx supabase db push --remote --yes`), plus adding free `GEMINI_API_KEY` + `GROQ_API_KEY` and flipping `NEXT_PUBLIC_AI_MODE=real` on Vercel when activating live AI.
 3. **Phase 2 — GCC & Omani Starter Tracks**: Add `omani` dialect alongside `gulf`, hide the `10` legacy generic MSA curricula (`is_active = false`), seed starter **Visitor Survival**, **Expat Daily Life**, and **Omani** tracks with harakat/transliteration, and cache static audio in Supabase Storage.
 4. **Phase 3 — Mobile-First Web/PWA Validation**: Optimize `/curricula`, `/learn`, and navigation for mobile browsers (`390px` thumb-first UX + harakat/transliteration toggles) and validate retention with early GCC expats/visitors before paid tiers or native wrappers.
 
 ## Changelog (versioned entries)
 
+- 2026-12-09 v0.9.25 — Feat(phase-1): Add $0 Gemini Flash & Groq STT providers, conversation persistence, and daily quotas
+  - Files changed: `supabase/migrations/20261209180000_add_conversation_history_and_quotas.sql` (new), `Consolidated SQL Scripts.txt`, `types/agent.d.ts`, `lib/ai/audio.ts` (new), `lib/ai/providers.ts` (new), `lib/ai/providers.test.ts` (new), `lib/ai/openai.ts`, `lib/ai/agent.ts`, `lib/ai/agent.test.ts`, `lib/services/conversationService.ts` (new), `lib/services/conversationService.test.ts` (new), `app/api/agent/route.ts`, `app/learn/page.tsx`, `app/learn/LearnClient.tsx`, `e2e/support/mockSupabaseServer.mjs`, `e2e/curricula-and-learn.spec.ts`, `.env.example`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Replace OpenAI-only live requirements with cardless $0 Google Gemini Flash (structured JSON with `thinkingBudget: 0`) and Groq `whisper-large-v3-turbo` STT (with normalized WebM/MP4/AAC container handling for Chrome & iOS Safari), eliminate the redundant second LLM pronunciation call per turn, persist `/learn` dialogue turns per lesson/phrase across page reloads (`Clear Chat` supported via `DELETE /api/agent`), and enforce atomic per-user daily quotas via Postgres `consume_ai_quota` before external API calls.
 - 2026-12-09 v0.9.24 — Chore(phase-0): Clean legacy dependencies, retired AI model ID, unauthenticated speech route, CSS/TS config, and honest GCC beta landing copy
   - Files changed: `app/api/speech/route.ts` (removed), `tailwind.config.js` (removed), `package.json`, `package-lock.json`, `app/auth/AuthClient.tsx`, `lib/ai/openai.ts`, `app/layout.tsx`, `app/globals.css`, `tsconfig.json`, `components/landing-page.tsx`, `e2e/landing-and-auth.spec.ts`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Remove the unused unauthenticated `/api/speech` endpoint, drop `@supabase/auth-ui-react` (which bundled duplicate React 18 under React 19) and `@humanwhocodes/retry`, replace the retired `gpt-4-1106-preview` model ID and unused `analyzePromptStructure`, load `Noto Sans Arabic` via `next/font/google`, remove Tailwind v3 config and global CSS transition wildcards, bump TS target to `ES2022`, and align landing page copy with the GCC (Gulf & Omani) early beta focus without unverified metrics or placeholder testimonials.

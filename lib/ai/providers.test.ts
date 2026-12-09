@@ -1,0 +1,156 @@
+import { buildAudioUploadFile, MAX_AUDIO_BYTES, normalizeAudioMime, validateAudioBlob } from './audio';
+import {
+  AIProviderRateLimitError,
+  generateResponse,
+  hasLiveAIProvider,
+  resolveLLMProvider,
+  resolveSTTProvider,
+  transcribeAudio,
+} from './providers';
+
+describe('audio validation and upload helpers', () => {
+  it('strips codec parameters and rejects unsupported formats and oversized blobs', () => {
+    expect(normalizeAudioMime('audio/webm;codecs=opus')).toBe('audio/webm');
+    expect(validateAudioBlob(new Blob([], { type: 'audio/webm' })).status).toBe(400);
+    expect(validateAudioBlob(new Blob(['ok'], { type: 'image/png' })).status).toBe(415);
+
+    const huge = new Blob([new Uint8Array(MAX_AUDIO_BYTES + 1)], { type: 'audio/mp4' });
+    expect(validateAudioBlob(huge).status).toBe(413);
+  });
+
+  it('maps Safari audio/mp4 and Chrome audio/webm blobs to matching filenames', () => {
+    const safariFile = buildAudioUploadFile(new Blob(['abc'], { type: 'audio/mp4;codecs=mp4a.40.2' }));
+    expect(safariFile.name).toBe('recording.mp4');
+    expect(safariFile.type).toBe('audio/mp4');
+
+    const chromeFile = buildAudioUploadFile(new Blob(['abc'], { type: 'audio/webm;codecs=opus' }));
+    expect(chromeFile.name).toBe('recording.webm');
+    expect(chromeFile.type).toBe('audio/webm');
+  });
+});
+
+describe('AI providers router ($0 Gemini + Groq + mock)', () => {
+  const envBackup = { ...process.env };
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    process.env = { ...envBackup };
+    delete process.env.NEXT_PUBLIC_AI_MODE;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.AI_LLM_PROVIDER;
+    delete process.env.AI_STT_PROVIDER;
+  });
+
+  afterEach(() => {
+    process.env = envBackup;
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('falls back cleanly to mock when no keys or mock mode is active', () => {
+    expect(resolveLLMProvider()).toBe('mock');
+    expect(resolveSTTProvider()).toBe('mock');
+    expect(hasLiveAIProvider()).toBe(false);
+
+    process.env.GEMINI_API_KEY = 'gem-key';
+    process.env.GROQ_API_KEY = 'groq-key';
+    expect(resolveLLMProvider()).toBe('gemini');
+    expect(resolveSTTProvider()).toBe('groq');
+    expect(hasLiveAIProvider()).toBe(true);
+
+    process.env.NEXT_PUBLIC_AI_MODE = 'mock';
+    expect(resolveLLMProvider()).toBe('mock');
+    expect(resolveSTTProvider()).toBe('mock');
+    expect(hasLiveAIProvider()).toBe(false);
+  });
+
+  it('calls Gemini REST generateContent with structured schema and thinkingBudget=0', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    arabic: 'أهلاً وسهلاً!',
+                    translation: 'Welcome!',
+                    teaching: [{ type: 'encourage', content: 'Great!' }],
+                    nextPrompts: ['مرحبا'],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const reply = await generateResponse(
+      'You are an Arabic tutor.',
+      [
+        { role: 'user', content: 'مرحبا' },
+        { role: 'assistant', content: 'أهلاً' },
+        { role: 'user', content: 'كيف الحال؟' },
+      ],
+      0.6,
+      250
+    );
+
+    expect(JSON.parse(reply).arabic).toBe('أهلاً وسهلاً!');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('gemini-2.5-flash:generateContent');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
+
+    const sentBody = JSON.parse(String(init.body));
+    expect(sentBody.systemInstruction.parts[0].text).toContain('Arabic tutor');
+    expect(sentBody.contents[1].role).toBe('model');
+    expect(sentBody.generationConfig.maxOutputTokens).toBe(1000);
+    expect(sentBody.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(sentBody.generationConfig.responseSchema.type).toBe('OBJECT');
+  });
+
+  it('throws AIProviderRateLimitError on Gemini HTTP 429', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({ error: { message: 'Quota exceeded' } }),
+    }) as unknown as typeof fetch;
+
+    await expect(
+      generateResponse('Tutor', [{ role: 'user', content: 'مرحبا' }])
+    ).rejects.toBeInstanceOf(AIProviderRateLimitError);
+  });
+
+  it('calls Groq Whisper transcription endpoint with whisper-large-v3-turbo and Arabic language', async () => {
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ text: 'شلونك اليوم' }),
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const transcript = await transcribeAudio(new Blob(['audio-data'], { type: 'audio/mp4' }));
+    expect(transcript).toBe('شلونك اليوم');
+
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-groq-key');
+    const body = init.body as FormData;
+    expect(body.get('model')).toBe('whisper-large-v3-turbo');
+    expect(body.get('language')).toBe('ar');
+    expect((body.get('file') as File).name).toBe('recording.mp4');
+  });
+});

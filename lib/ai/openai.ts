@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { buildAudioUploadFile } from './audio';
 
 let openai: OpenAI | null = null;
 const DEFAULT_CHAT_MODEL = process.env.OPENAI_CHAT_MODEL || 'gpt-4.1-mini';
@@ -30,7 +31,7 @@ export interface ChatMessage {
   content: string;
 }
 
-function buildMockAgentResponse(conversationHistory: ChatMessage[]): string {
+export function buildMockAgentResponse(conversationHistory: ChatMessage[]): string {
   const lastUserMessage = [...conversationHistory].reverse().find((m) => m.role === 'user')?.content?.trim() || '';
   const assistantTurnCount = conversationHistory.filter((m) => m.role === 'assistant').length;
   const lower = lastUserMessage.toLowerCase();
@@ -108,9 +109,7 @@ export async function generateResponse(
 
 export async function transcribeAudio(audioBlob: Blob): Promise<string> {
   try {
-    const audioFile = new File([audioBlob], 'recording.webm', {
-      type: audioBlob.type || 'audio/webm',
-    });
+    const audioFile = buildAudioUploadFile(audioBlob);
 
     const transcription = await getOpenAIClient().audio.transcriptions.create({
       file: audioFile,

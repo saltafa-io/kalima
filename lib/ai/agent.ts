@@ -5,7 +5,13 @@ import {
   TeachingAction,
   AgentResponse,
 } from '../../types/agent';
-import { generateResponse, transcribeAudio, isMockAIMode, ChatMessage } from './openai';
+import {
+  generateResponse,
+  transcribeAudio,
+  hasLiveSTT,
+  AIProviderRateLimitError,
+  type ChatMessage,
+} from './providers';
 import {
   simulateTranscription,
   calculatePronunciationScore,
@@ -104,21 +110,27 @@ Respond in this JSON structure:
   private async callLLM(
     systemPrompt: string,
     conversationHistory: ChatMessage[],
-    userInput: string
+    userInput: string,
+    pronunciationNote?: string
   ): Promise<{ parsed: ParsedLLMResponse; raw: string }> {
+    const promptWithAudioHint = pronunciationNote
+      ? `${userInput}\n\n[Coach note: ${pronunciationNote}]`
+      : userInput;
+
     const messages: ChatMessage[] = [
       ...conversationHistory,
-      { role: 'user', content: userInput },
+      { role: 'user', content: promptWithAudioHint },
     ];
 
     const response = await generateResponse(
       systemPrompt,
       messages,
-      this.config.temperature
+      this.config.temperature,
+      this.config.maxResponseTokens
     );
 
     const parsed = safeParseJson<ParsedLLMResponse>(response || '{}', {
-      arabic: response || 'أهلاً! لنواصل المحادثة.',
+      arabic: 'أهلاً! لنواصل المحادثة.',
       teaching: [],
       nextPrompts: [],
     });
@@ -154,6 +166,10 @@ Respond in this JSON structure:
       }
 
       const effectiveInput = input.trim() || pronunciationResult?.transcribedText || '';
+      const pronunciationNote =
+        pronunciationResult && targetText && pronunciationResult.feedback.score < 0.95
+          ? `Student attempted "${targetText}" and speech recognition heard "${pronunciationResult.transcribedText}". Include one gentle tip if helpful.`
+          : undefined;
 
       const systemPrompt = await this.getSystemPrompt();
       const conversationHistory = await this.prepareConversationHistory();
@@ -161,7 +177,8 @@ Respond in this JSON structure:
       const llmResponse = await this.callLLM(
         systemPrompt,
         conversationHistory,
-        effectiveInput
+        effectiveInput,
+        pronunciationNote
       );
       const llmJson = llmResponse.parsed;
 
@@ -187,10 +204,14 @@ Respond in this JSON structure:
         teaching: llmJson.teaching,
         nextPrompts: llmJson.nextPrompts,
         suggestedTopics: this.generateTopicSuggestions(),
+        transcribedText: pronunciationResult?.transcribedText || undefined,
         pronunciationFeedback: pronunciationResult?.feedback,
         nextSteps: await this.determineNextSteps(),
       };
     } catch (error) {
+      if (error instanceof AIProviderRateLimitError) {
+        throw error;
+      }
       console.error('Agent processing error:', error);
       return {
         response: 'عفواً، حدث خطأ. (Sorry, an error occurred.)',
@@ -212,15 +233,18 @@ Respond in this JSON structure:
     feedback: NonNullable<AgentResponse['pronunciationFeedback']>;
     transcribedText: string;
   }> {
-    const useMock = isMockAIMode() || !process.env.OPENAI_API_KEY;
+    const useMockSTT = !hasLiveSTT();
 
     let transcribedText = '';
-    if (useMock) {
+    if (useMockSTT) {
       transcribedText = simulateTranscription(expectedText || 'مرحبا').transcribed;
     } else {
       try {
         transcribedText = await transcribeAudio(audioBlob);
       } catch (err) {
+        if (err instanceof AIProviderRateLimitError) {
+          throw err;
+        }
         console.error('Transcription error:', err);
         return {
           transcribedText: '',
@@ -260,47 +284,14 @@ Respond in this JSON structure:
       };
     }
 
-    if (useMock) {
-      return {
-        transcribedText,
-        feedback: {
-          score: pronunciationScore,
-          corrections: buildWordCorrections(transcribedText, expectedText),
-          tips: [generateFeedback(pronunciationScore)],
-        },
-      };
-    }
-
-    const feedbackPrompt = `As an Arabic pronunciation coach, a student was asked to say: "${expectedText}". They actually said: "${transcribedText}". Provide short, actionable feedback. Identify the main error and give a tip to fix it. Respond in JSON like this: { "corrections": ["'said' -> 'expected'"], "tips": ["Your tip here."] }`;
-
-    try {
-      const feedbackJsonString = await generateResponse(feedbackPrompt, [], 0.5);
-      const feedback = safeParseJson<{ corrections?: string[]; tips?: string[] }>(
-        feedbackJsonString,
-        {}
-      );
-      return {
-        transcribedText,
-        feedback: {
-          score: pronunciationScore,
-          corrections: Array.isArray(feedback.corrections)
-            ? feedback.corrections
-            : [`'${transcribedText}' -> '${expectedText}'`],
-          tips: Array.isArray(feedback.tips) && feedback.tips.length > 0
-            ? feedback.tips
-            : [generateFeedback(pronunciationScore)],
-        },
-      };
-    } catch {
-      return {
-        transcribedText,
-        feedback: {
-          score: pronunciationScore,
-          corrections: [`'${transcribedText}' -> '${expectedText}'`],
-          tips: [generateFeedback(pronunciationScore)],
-        },
-      };
-    }
+    return {
+      transcribedText,
+      feedback: {
+        score: pronunciationScore,
+        corrections: buildWordCorrections(transcribedText, expectedText),
+        tips: [generateFeedback(pronunciationScore)],
+      },
+    };
   }
 
   private generateTopicSuggestions(): string[] {
