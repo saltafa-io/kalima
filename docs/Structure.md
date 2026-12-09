@@ -64,7 +64,7 @@ kalima/
 │   │   │   └── route.ts            # Authenticated GET/POST neural Arabic TTS (Groq Orpheus -> Gemini TTS -> OpenAI).
 │   │   └── waitlist/route.ts       # Public POST endpoint saving beta waitlist signups.
 │   ├── globals.css                 # Tailwind v4 semantic CSS-variable tokens for 3 themes + motion/focus rules.
-│   ├── layout.tsx                  # Root layout with Plus_Jakarta_Sans, Noto_Sans_Arabic, ThemeProvider & UserMenu.
+│   ├── layout.tsx                  # Root layout with viewportFit: cover, Plus_Jakarta_Sans, Noto_Sans_Arabic, ThemeProvider & UserMenu.
 │   └── page.tsx                    # Root landing page.
 ├── components/
 │   ├── theme/

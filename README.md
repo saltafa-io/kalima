@@ -8,7 +8,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 - **Curricula & Syllabus Review**: Browse, filter by GCC focus (`All Tracks`, `Visitor`, `Expat`, `Omani`, `Gulf`, `Signs & Menus`) and level, enroll in structured starter tracks (`/curricula`), inspect lesson-by-lesson scores (`/curricula/[curriculumId]`), and review completed lessons.
 - **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with large mobile-first typography, a live **Harakat (`تشْكِيل`)** toggle, English meanings, transliteration, cultural usage notes, natural neural Arabic speech playback (`audio_url` → `/api/tts` Groq Orpheus Arabic / Gemini Native TTS → browser `SpeechSynthesis` fallback), persisted multi-turn AI tutor replies, daily quota tracking, and Arabic-aware pronunciation scoring.
 - **Live 3-Theme Mobile-First Shell**: Sticky top header + mobile bottom tab bar (`Today`, `Tracks`, `Sandbox`, `Profile`) with a live header theme switcher (`Warm Editorial`, `Night Studio`, `Crisp Utility`) persisted in `localStorage`.
-- **Interactive Landing Deck & Public Demo (`/`, `/demo`)**: Try interactive GCC, Omani, Expat, and Workplace phrases right on `/` or open `/demo` for multi-turn simulated voice/text tutor feedback without signing in, or join the beta waitlist (`/api/waitlist`).
+- **Interactive Landing Deck & Public Demo (`/`, `/demo`)**: Try interactive GCC, Omani, Expat, and Workplace phrases right on `/` with CDN-cached neural Arabic playback (`/api/tts/preset`) or open `/demo` for multi-turn simulated voice/text tutor feedback without signing in, or join the beta waitlist (`/api/waitlist`).
 - **Progress Dashboard (`/dashboard`)**: Displays GCC local-timezone streaks, recent completed lessons formatted with `Intl.DateTimeFormat`, and curriculum completion bars via Supabase Postgres RPCs.
 
 ## Tech Stack
@@ -44,7 +44,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
    ```
 
    - Keep `NEXT_PUBLIC_AI_MODE=mock` for offline local testing without external API calls.
-   - Switch to `NEXT_PUBLIC_AI_MODE=real` with free `GEMINI_API_KEY` and `GROQ_API_KEY` (no card required) — or optional `OPENAI_API_KEY` — for live chat (`Gemini`) and Arabic voice transcription (`Groq` `whisper-large-v3-turbo` on `/learn` voice uploads; `/demo` stays simulated).
+   - Switch to `NEXT_PUBLIC_AI_MODE=real` with free `GEMINI_API_KEY` and `GROQ_API_KEY` (no card required) — or optional `OPENAI_API_KEY` — for live chat (`Gemini`), neural Arabic speech playback (`Groq` Orpheus Arabic / `Gemini` Native TTS via `/api/tts` & `/api/tts/preset`), and Arabic voice transcription (`Groq` `whisper-large-v3-turbo` on `/learn` voice uploads; `/demo` stays simulated).
 
 3. **Database schema & migrations**:
 

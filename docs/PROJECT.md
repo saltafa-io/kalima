@@ -91,7 +91,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_AbMpFrSecF6RM5ADCyYBbGNuKrdy` from `main` @ `ac7711b`, `READY`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_2Zc7nsr3zjjhUxxfYUTRU567NzQK` from `main` @ `1077ad8`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL=gemini-4-hydrogen`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
@@ -99,7 +99,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 1. **Supabase Dashboard Platform Settings**: Lower Email OTP expiry (`auth_otp_long_expiry`) from `86400`s to `1800`s in **Authentication → Providers → Email**. *(Leaked password protection requires Supabase Pro Plan or above.)*
 2. **Choose & Lock Final UI Theme**: Compare **Warm Editorial** (`editorial`), **Night Studio** (`studio`), and **Crisp Utility** (`utility`) via the live header switcher on production and decide whether to keep multi-theme switching or simplify to a single chosen palette.
-3. **Optional Pre-Cached Audio Seeding**: Run `node scripts/seed-gcc-audio.mjs --limit 8` with `SUPABASE_SERVICE_ROLE_KEY` + `GEMINI_API_KEY` (or `--from-dir`) to populate cached `lesson-audio` URLs incrementally (`$0` within Gemini TTS preview limits).
+3. **Optional Groq Orpheus Terms & Pre-Cached Audio Seeding**: Click **Accept Terms** for `canopylabs/orpheus-arabic-saudi` in Groq Console if you want `~200ms` Groq neural Gulf/Saudi TTS ahead of Gemini Native TTS; optionally run `node scripts/seed-gcc-audio.mjs --limit 8` with `SUPABASE_SERVICE_ROLE_KEY` + `GEMINI_API_KEY` (or `--from-dir`) to populate cached `lesson-audio` URLs incrementally (`$0`).
 4. **Live Beta Validation with GCC Users**: Gather real user retention metrics across Gulf & Omani tracks and test iOS Safari / Android Chrome voice playback before adding optional Stripe/native mobile wrappers. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
 
 ## Changelog (versioned entries)
@@ -107,7 +107,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 - 2026-12-09 v0.9.28 — Feat(audio + mobile): Replace robotic iOS speechSynthesis with $0 neural Arabic TTS and enlarge mobile iPhone typography
   - Files changed: `lib/ai/speechPresets.ts` (new), `lib/ai/demoResponder.ts`, `lib/ai/demoResponder.test.ts`, `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `app/api/tts/route.ts`, `app/api/tts/preset/route.ts` (new), `components/audio/ArabicSpeakButton.tsx`, `scripts/seed-gcc-audio.mjs`, `app/layout.tsx`, `app/globals.css`, `components/landing-page.tsx`, `app/demo/page.tsx`, `app/learn/LearnClient.tsx`, `app/dashboard/DashboardClient.tsx`, `app/curricula/CurriculaClient.tsx`, `app/settings/SettingsClient.tsx`, `components/theme/ThemeSwitcher.tsx`, `components/feedback/PronunciationFeedback.tsx`, `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
   - Reason: Address iPhone 17 Pro Max feedback where system `SpeechSynthesis` sounded unnatural/robotic and Arabic/UI copy looked too small. Route neural Arabic TTS across Groq `canopylabs/orpheus-arabic-saudi` and Gemini Native TTS (`gemini-3.8-flash-lite-tts` / `gemini-3.8-flash-tts`, passing pure vocalized Arabic text so instructions are not spoken aloud), start `<audio>` playback synchronously inside the tap handler (`GET /api/tts` & CDN-cached `GET /api/tts/preset`) to avoid iOS Safari `NotAllowedError` after `await`, export `viewport` with `viewportFit: 'cover'`, keep inputs/selects at `16px+` (`text-base`), and enlarge Arabic flashcard & chat typography (`2rem–2.75rem`).
-  - Notes: Round-trip verified Gemini `gemini-3.8-flash-lite-tts` WAV output through Groq Whisper (`" هلا والله مو أخبارك واجد زين"`), confirmed `node --check scripts/seed-gcc-audio.mjs`, passed `tsc --noEmit`, ESLint (`0` warnings/errors), Jest (`8/8` suites, `59/59` tests), `next build`, and Playwright Chromium E2E (`10/10` tests).
+  - Notes: Round-trip verified Gemini `gemini-3.8-flash-lite-tts` WAV output through Groq Whisper (`" هلا والله مو أخبارك واجد زين"`), confirmed `node --check scripts/seed-gcc-audio.mjs`, passed `tsc --noEmit`, ESLint (`0` warnings/errors), Jest (`8/8` suites, `59/59` tests), `next build`, and Playwright Chromium E2E (`10/10` tests), and pushed to `main` (`1077ad8`) with Vercel production deployment `dpl_2Zc7nsr3zjjhUxxfYUTRU567NzQK` (`READY`).
 
 - 2026-12-09 v0.9.27 — Fix(ai): Default to gemini-4-hydrogen with automatic flash-lite failover and Groq 5xx retry
   - Files changed: `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `app/learn/LearnClient.tsx`, `types/agent.d.ts`, `.env.example`, `docs/PROJECT.md`
