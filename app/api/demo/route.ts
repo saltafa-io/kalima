@@ -19,8 +19,27 @@ function parseHistoryCount(rawHistory: FormDataEntryValue | null): number {
 }
 
 export async function POST(request: NextRequest) {
+  let formData: FormData;
   try {
-    const formData = await request.formData();
+    const contentType = (request.headers.get('content-type') || '').toLowerCase();
+    if (
+      !contentType.includes('multipart/form-data') &&
+      !contentType.includes('application/x-www-form-urlencoded')
+    ) {
+      return NextResponse.json(
+        { error: 'Expected multipart/form-data or application/x-www-form-urlencoded request.' },
+        { status: 400 }
+      );
+    }
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid form data payload.' },
+      { status: 400 }
+    );
+  }
+
+  try {
     const inputVal = formData.get('input') ?? formData.get('transcript');
     const audioVal = formData.get('audio');
     const expectedTextVal = formData.get('expectedText');

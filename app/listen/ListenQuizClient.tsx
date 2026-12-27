@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
+import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
 import {
   buildListeningQuizRounds,
   DEFAULT_QUIZ_ROUND_COUNT,
@@ -26,6 +27,8 @@ import {
 
 interface ListenQuizClientProps {
   items: ListeningQuizItem[];
+  initialPriorityIds?: string[];
+  initialReviewMode?: boolean;
 }
 
 interface RoundResult {
@@ -34,11 +37,19 @@ interface RoundResult {
   usedArabicHint: boolean;
 }
 
-export default function ListenQuizClient({ items }: ListenQuizClientProps) {
+export default function ListenQuizClient({
+  items,
+  initialPriorityIds = [],
+  initialReviewMode = false,
+}: ListenQuizClientProps) {
   const [filter, setFilter] = useState<QuizFilterKey>('all');
+  const [reviewModeActive, setReviewModeActive] = useState(
+    initialReviewMode && initialPriorityIds.length > 0
+  );
   const [rounds, setRounds] = useState<ListeningQuizRound[]>(() =>
     buildListeningQuizRounds(filterQuizItems(items, 'all'), {
       count: DEFAULT_QUIZ_ROUND_COUNT,
+      priorityIds: initialPriorityIds,
     })
   );
   const [roundIndex, setRoundIndex] = useState(0);
@@ -53,6 +64,7 @@ export default function ListenQuizClient({ items }: ListenQuizClientProps) {
   const startNewQuiz = (nextFilter: QuizFilterKey = filter, priorityIds: string[] = []) => {
     const pool = filterQuizItems(items, nextFilter);
     setFilter(nextFilter);
+    setReviewModeActive(false);
     setRounds(
       buildListeningQuizRounds(pool, {
         count: DEFAULT_QUIZ_ROUND_COUNT,
@@ -86,6 +98,16 @@ export default function ListenQuizClient({ items }: ListenQuizClientProps) {
         usedArabicHint: arabicPeeked,
       },
     ]);
+    // Persist spaced-review state in the background without blocking offline quiz flow
+    fetch('/api/listen/attempt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        itemId: currentRound.item.id,
+        correct: choice.isCorrect,
+        usedArabicHint: arabicPeeked,
+      }),
+    }).catch(() => undefined);
   };
 
   const handleNext = () => {
@@ -116,7 +138,9 @@ export default function ListenQuizClient({ items }: ListenQuizClientProps) {
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2.5 py-1 rounded-full">
                 <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
-                Ear Training · Zero Quota
+                {reviewModeActive
+                  ? `Reviewing ${initialPriorityIds.length} Due Today`
+                  : 'Ear Training · Zero Quota'}
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
                 Listening Quiz
@@ -397,6 +421,8 @@ export default function ListenQuizClient({ items }: ListenQuizClientProps) {
             </button>
           </section>
         )}
+
+        <OfflineAudioCard compact />
       </div>
     </div>
   );

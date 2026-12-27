@@ -22,9 +22,14 @@ kalima/
 │       ├── 20261208013000_create_beta_waitlist.sql
 │       ├── 20261209180000_add_conversation_history_and_quotas.sql
 │       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
-│       └── 20261228020000_create_user_mission_progress.sql
+│       ├── 20261228020000_create_user_mission_progress.sql
+│       └── 20261228030000_create_user_listening_reviews.sql
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
+├── public/
+│   ├── sw.js                       # Zero-dependency service worker (cache-first lesson-audio WAVs, network-only APIs/auth).
+│   ├── offline.html                # Self-contained Warm Editorial offline fallback page.
+│   └── icons/                      # Brand PNG icons (192, 512, maskable-512, apple-touch-icon 180).
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
@@ -36,6 +41,7 @@ kalima/
 │   ├── curricula-and-learn.spec.ts # Curriculum filter/enroll, Understood!/Details, chunks, tap-to-peek English, hints & completion.
 │   ├── listen-quiz.spec.ts         # Authenticated /listen 10-clip ear-training quiz, mobile 5th tab & overflow check.
 │   ├── practice.spec.ts            # Sentence Builder Gulf/Omani swap, /practice roleplay mission & DB persistence.
+│   ├── phase-c.spec.ts             # PWA manifest/SW/icons, POST /api/demo 400, 390px Build tab, and Today's Queue review flow.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -56,8 +62,9 @@ kalima/
 │   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.
 │   ├── listen/
-│   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip audio comprehension quiz backed by pre-cached CDN clips.
-│   │   └── page.tsx                # Authenticated Server Component loading the active listening quiz pool.
+│   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip quiz, ?mode=review priority queue & offline audio card.
+│   │   └── page.tsx                # Authenticated Server Component loading listening pool + due review IDs.
+│   ├── manifest.ts                 # Next.js Web App Manifest (/manifest.webmanifest) with standalone PWA icons.
 │   ├── practice/
 │   │   ├── PracticeClient.tsx      # Segmented hub combining Sentence Builder & Roleplay Missions.
 │   │   └── page.tsx                # Authenticated Server Component loading mission progress & quota.
@@ -66,7 +73,11 @@ kalima/
 │   │   └── page.tsx                # Authenticated Server Component loading profile state.
 │   ├── api/
 │   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions.
-│   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads.
+│   │   ├── audio/
+│   │   │   └── manifest/route.ts   # Authenticated GET listing all public lesson-audio WAV URLs for offline caching.
+│   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads (400 on non-FormData).
+│   │   ├── listen/
+│   │   │   └── attempt/route.ts    # Authenticated POST persisting /listen spaced-review results.
 │   │   ├── missions/
 │   │   │   └── complete/route.ts   # Persists completed 3-step roleplay missions in user_mission_progress.
 │   │   ├── progress/
@@ -92,6 +103,9 @@ kalima/
 │   ├── practice/
 │   │   ├── MissionClient.tsx       # 5 multi-voice 3-step GCC roleplay missions with live checklist & DB saves.
 │   │   └── SentenceBuilder.tsx     # 6-frame Lego-block builder with live Gulf↔Omani swap & mission handoff.
+│   ├── pwa/
+│   │   ├── OfflineAudioCard.tsx    # On-demand offline audio downloader, progress bar & install hint.
+│   │   └── ServiceWorkerRegister.tsx # Registers /sw.js outside NEXT_PUBLIC_AI_MODE=mock.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
@@ -112,6 +126,9 @@ kalima/
 │   │   ├── missions.test.ts        # Unit tests for mission catalog & mock step completion heuristic.
 │   │   ├── sentenceFrames.ts       # 6 reusable Gulf/Omani Lego-block sentence frames & builder helper.
 │   │   └── sentenceFrames.test.ts  # Unit tests for sentence frame swaps & chunk output.
+│   ├── pwa/
+│   │   ├── offlineAudio.ts         # Cache API helpers (kalima-audio-v1) for deduplicated WAV pre-caching & clearing.
+│   │   └── offlineAudio.test.ts    # Unit tests for offline audio URL filtering and progress math.
 │   ├── services/
 │   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
@@ -119,6 +136,8 @@ kalima/
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
 │   │   ├── listeningQuiz.ts        # Pure track filtering & 10-round distractor-aware listening quiz builder.
 │   │   ├── listeningQuiz.test.ts   # Unit tests for listeningQuiz round generation & filtering.
+│   │   ├── listeningReviewService.ts # SM-2-lite spaced-review scheduling, due queue & mission queue helpers.
+│   │   ├── listeningReviewService.test.ts # Unit tests for review intervals, due queue & mission queue.
 │   │   ├── missionProgressService.ts # Read/write helpers for Supabase user_mission_progress.
 │   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.
 │   │   ├── profileService.test.ts  # Unit tests for profileService & dialect helpers.

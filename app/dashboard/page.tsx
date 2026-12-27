@@ -2,6 +2,11 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { getNextLesson } from '@/lib/services/curriculumService';
 import { getProfile } from '@/lib/services/profileService';
+import { listUserMissionProgress } from '@/lib/services/missionProgressService';
+import {
+  buildDashboardMissionQueue,
+  getDueListeningQueue,
+} from '@/lib/services/listeningReviewService';
 import DashboardClient, { DashboardData, RecentLesson } from './DashboardClient';
 
 export const dynamic = 'force-dynamic';
@@ -14,14 +19,23 @@ export default async function DashboardPage() {
     redirect('/auth');
   }
 
-  const [dashboardResult, activityResult, profileResult] = await Promise.all([
-    supabase.rpc('get_user_dashboard_data'),
-    supabase.rpc('get_user_activity_stats', { p_user_id: authData.user.id }),
-    getProfile(supabase, authData.user).catch((err) => {
-      console.warn('Could not load dashboard profile context:', err);
-      return null;
-    }),
-  ]);
+  const [dashboardResult, activityResult, profileResult, dueQueue, missionProgress] =
+    await Promise.all([
+      supabase.rpc('get_user_dashboard_data'),
+      supabase.rpc('get_user_activity_stats', { p_user_id: authData.user.id }),
+      getProfile(supabase, authData.user).catch((err) => {
+        console.warn('Could not load dashboard profile context:', err);
+        return null;
+      }),
+      getDueListeningQueue(supabase, authData.user.id, { limit: 3 }).catch((err) => {
+        console.warn('Could not load due listening queue:', err);
+        return { items: [], totalDue: 0 };
+      }),
+      listUserMissionProgress(supabase, authData.user.id).catch((err) => {
+        console.warn('Could not load mission progress on dashboard:', err);
+        return [];
+      }),
+    ]);
 
   if (profileResult && !profileResult.hasCompletedOnboarding) {
     redirect('/settings?onboarding=1');
@@ -52,6 +66,7 @@ export default async function DashboardPage() {
   const streak = activityData?.[0]?.current_streak || 0;
   const recentActivity: RecentLesson[] = activityData?.[0]?.recent_lessons || [];
   const profile = profileResult?.profile;
+  const missionQueue = buildDashboardMissionQueue(missionProgress, 2);
 
   return (
     <DashboardClient
@@ -69,6 +84,21 @@ export default async function DashboardPage() {
             }
           : undefined
       }
+      initialReviewQueue={{
+        items: dueQueue.items,
+        totalDue: dueQueue.totalDue,
+      }}
+      initialMissionQueue={{
+        nextMissions: missionQueue.nextMissions.map((m) => ({
+          id: m.id,
+          title: m.title,
+          personaName: m.personaName,
+          dialectLabel: m.dialectLabel,
+          setting: m.setting,
+        })),
+        completedCount: missionQueue.completedCount,
+        totalCount: missionQueue.totalCount,
+      }}
     />
   );
 }

@@ -2,12 +2,19 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getActiveListeningPool } from '@/lib/services/curriculumService';
+import { getDueListeningQueue } from '@/lib/services/listeningReviewService';
 import type { ListeningQuizItem } from '@/lib/services/listeningQuiz';
 import ListenQuizClient from './ListenQuizClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ListenPage() {
+interface ListenPageProps {
+  searchParams: Promise<{
+    mode?: string | string[];
+  }>;
+}
+
+export default async function ListenPage({ searchParams }: ListenPageProps) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -18,11 +25,24 @@ export default async function ListenPage() {
     redirect('/auth');
   }
 
+  const resolvedParams = await searchParams;
+  const modeRaw = Array.isArray(resolvedParams.mode) ? resolvedParams.mode[0] : resolvedParams.mode;
+  const isReviewMode = modeRaw === 'review';
+
   let items: ListeningQuizItem[] = [];
+  let dueItemIds: string[] = [];
   let loadError: string | null = null;
 
   try {
-    items = await getActiveListeningPool(supabase);
+    const [pool, dueQueue] = await Promise.all([
+      getActiveListeningPool(supabase),
+      getDueListeningQueue(supabase, user.id, { limit: 10 }).catch((err) => {
+        console.warn('Could not load due listening reviews:', err);
+        return { items: [], totalDue: 0 };
+      }),
+    ]);
+    items = pool;
+    dueItemIds = dueQueue.items.map((item) => item.itemId);
   } catch (err) {
     loadError = err instanceof Error ? err.message : 'Could not load listening phrases.';
   }
@@ -48,5 +68,11 @@ export default async function ListenPage() {
     );
   }
 
-  return <ListenQuizClient items={items} />;
+  return (
+    <ListenQuizClient
+      items={items}
+      initialPriorityIds={isReviewMode ? dueItemIds : []}
+      initialReviewMode={isReviewMode && dueItemIds.length > 0}
+    />
+  );
 }

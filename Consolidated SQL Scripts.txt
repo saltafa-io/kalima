@@ -562,3 +562,23 @@ CREATE INDEX IF NOT EXISTS idx_user_mission_progress_user_id ON public.user_miss
 ALTER TABLE public.user_mission_progress ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.user_mission_progress FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.user_mission_progress TO authenticated;
+
+-- 12. Listening Quiz Spaced-Review Persistence (Phase C)
+-- Full DDL & RLS policies live in:
+--   supabase/migrations/20261228030000_create_user_listening_reviews.sql
+CREATE TABLE IF NOT EXISTS public.user_listening_reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  item_id uuid NOT NULL REFERENCES public.lesson_items(id) ON DELETE CASCADE,
+  misses integer NOT NULL DEFAULT 0 CHECK (misses >= 0),
+  correct_streak integer NOT NULL DEFAULT 0 CHECK (correct_streak >= 0),
+  last_result text NOT NULL CHECK (last_result IN ('missed', 'hint', 'first_listen')),
+  next_review_at timestamptz NOT NULL DEFAULT now(),
+  last_practiced_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, item_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_listening_reviews_user_due ON public.user_listening_reviews (user_id, next_review_at);
+CREATE INDEX IF NOT EXISTS idx_user_listening_reviews_item_id ON public.user_listening_reviews (item_id);
+ALTER TABLE public.user_listening_reviews ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.user_listening_reviews FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.user_listening_reviews TO authenticated;

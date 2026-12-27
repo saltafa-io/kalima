@@ -208,6 +208,7 @@ function createInitialState() {
     conversation_turns: [],
     daily_usage_quotas: [],
     user_mission_progress: [],
+    user_listening_reviews: [],
     beta_waitlist: [],
     revokedTokens: new Set(),
   };
@@ -306,6 +307,9 @@ function applyPostgrestFilters(rows, searchParams) {
     } else if (value.startsWith('neq.')) {
       const disallowed = value.slice(4);
       result = result.filter((row) => String(row[key] ?? '') !== disallowed);
+    } else if (value.startsWith('lte.')) {
+      const bound = value.slice(4);
+      result = result.filter((row) => String(row[key] ?? '') <= bound);
     } else if (value.startsWith('in.(') && value.endsWith(')')) {
       const allowed = new Set(
         value
@@ -657,6 +661,7 @@ export function createMockSupabaseServer() {
           if (table === 'conversation_turns') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'daily_usage_quotas') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_mission_progress') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'user_listening_reviews') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_lesson_progress') {
             const ownedEnrollments = new Set(
               state.user_enrollments.filter((e) => e.user_id === auth.persona.id).map((e) => e.id)
@@ -747,7 +752,12 @@ export function createMockSupabaseServer() {
             return;
           }
           let scoped = rows;
-          if (table === 'user_enrollments' || table === 'conversation_sessions' || table === 'conversation_turns') {
+          if (
+            table === 'user_enrollments' ||
+            table === 'conversation_sessions' ||
+            table === 'conversation_turns' ||
+            table === 'user_listening_reviews'
+          ) {
             scoped = rows.filter((r) => r.user_id === auth.persona.id);
           }
           const targets = applyPostgrestFilters(scoped, url.searchParams);

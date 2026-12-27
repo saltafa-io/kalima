@@ -3,6 +3,7 @@ import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import UserMenu from '@/components/auth/UserMenu';
+import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -22,12 +23,26 @@ export const metadata: Metadata = {
   title: 'Kalima — Spoken Gulf & Omani Arabic for GCC Expats and Visitors',
   description:
     'Mobile-first spoken Gulf (Khaleeji) and Omani Arabic practice for GCC expats and visitors.',
+  applicationName: 'Kalima',
+  appleWebApp: {
+    capable: true,
+    title: 'Kalima',
+    statusBarStyle: 'default',
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#0f5132',
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('kalima.theme');var ok=t==='editorial'||t==='studio'||t==='utility';var id=ok?t:'editorial';var r=document.documentElement;r.dataset.theme=id;r.style.colorScheme=id==='studio'?'dark':'light';}catch(e){}})();`;
@@ -56,6 +71,7 @@ export default function RootLayout({
             Skip to main content
           </a>
           <UserMenu />
+          <ServiceWorkerRegister />
           <main id="main-content">{children}</main>
         </ThemeProvider>
       </body>

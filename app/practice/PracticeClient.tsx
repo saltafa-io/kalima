@@ -68,7 +68,8 @@ export default function PracticeClient({
             }`}
           >
             <Blocks className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Sentence Builder</span>
+            <span className="sm:hidden">Build</span>
+            <span className="hidden sm:inline">Sentence Builder</span>
           </button>
           <button
             type="button"
