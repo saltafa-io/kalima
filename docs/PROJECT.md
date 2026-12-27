@@ -13,7 +13,7 @@ Kalima is a mobile-first spoken Arabic web platform built for GCC expats and vis
 - **Frontend**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & DB**: Supabase (`@supabase/ssr`, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: Google Gemini API Free (`gemini-4-hydrogen` with automatic `gemini-flash-lite-latest` / `gemini-3.5-flash-lite` structured JSON failover), Groq API Free (`whisper-large-v3-turbo` STT), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: Google Gemini API Free (`gemini-flash-lite-latest` with `gemini-3.5-flash-lite` failover + Groq `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` / `openai/gpt-oss-20b` timeout/outage failover for structured JSON replies), Groq API Free (`whisper-large-v3-turbo` STT), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Hosting**: Vercel
 
 ## Project File Structure
@@ -92,7 +92,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 ## Deployment Configuration (Vercel)
 
 - Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_9xmdsudcp8Fgtxhapx6LsNESHM18` from `main` @ `eb1a005`, `READY`)
-- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL=gemini-4-hydrogen`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
+- Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL=gemini-flash-lite-latest`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
 ## Remaining Roadmap
@@ -103,6 +103,11 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 4. **Live Beta Validation with GCC Users**: Gather real user retention metrics across Gulf & Omani tracks and test iOS Safari / Android Chrome voice playback (`1×` and `0.75×` slow mode) before adding optional Stripe/native mobile wrappers. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
 
 ## Changelog (versioned entries)
+
+- 2026-12-28 v0.9.31 — Fix(ai): Eliminate `/api/agent` Gemini `TimeoutError` by switching default to `gemini-flash-lite-latest` with timeout failover and Groq LLM backup
+  - Files changed: `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `.env.example`, `docs/PROJECT.md`
+  - Reason: Live mobile voice testing on `dpl_24futfmZ8S8aDCbsG8WbBY17XQkx` hit `Error [TimeoutError]: The operation was aborted due to timeout` inside `callLLM` (`POST /api/agent`). Live benchmarking confirmed `gemini-4-hydrogen` stalled past `20s`, and `callGeminiModel` did not catch `TimeoutError` / `AbortError` to trigger failover. Meanwhile `gemini-flash-lite-latest` responded in `2.4s` (`parsedOk=true`) and Groq `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` / `openai/gpt-oss-20b` responded in `0.78–1.25s` (`parsedOk=true`).
+  - Notes: Switched default `GEMINI_MODEL` (code, `.env.example`, `.env.local`, and Vercel env var `6sp8TqkZKhstrHPd`) to `gemini-flash-lite-latest` with `6.5s` per-attempt timeout, caught `TimeoutError`/`AbortError`/network errors and `429` inside `callGeminiModel` to fail over across `gemini-3.5-flash-lite`, and added `$0` Groq LLM structured-JSON failover (`qwen/qwen3.8-27b` → `openai/gpt-oss-120b` → `openai/gpt-oss-20b`).
 
 - 2026-12-28 v0.9.30 — Fix(mobile): Prevent header wordmark clipping on iPhone and tighten `/demo` pill
   - Files changed: `components/theme/ThemeSwitcher.tsx`, `components/auth/UserMenu.tsx`, `app/demo/page.tsx`, `docs/PROJECT.md`

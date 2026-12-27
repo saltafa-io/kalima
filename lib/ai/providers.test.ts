@@ -70,7 +70,7 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(hasLiveAIProvider()).toBe(false);
   });
 
-  it('calls Gemini REST generateContent with structured schema and low thinking level on gemini-4-hydrogen', async () => {
+  it('calls Gemini REST generateContent with structured schema defaulting to fast gemini-flash-lite-latest', async () => {
     process.env.GEMINI_API_KEY = 'test-gemini-key';
     delete process.env.GEMINI_MODEL;
 
@@ -113,28 +113,68 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain('gemini-4-hydrogen:generateContent');
+    expect(url).toContain('gemini-flash-lite-latest:generateContent');
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
 
     const sentBody = JSON.parse(String(init.body));
     expect(sentBody.systemInstruction.parts[0].text).toContain('Arabic tutor');
     expect(sentBody.contents[1].role).toBe('model');
-    expect(sentBody.generationConfig.maxOutputTokens).toBe(2048);
-    expect(sentBody.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(sentBody.generationConfig.maxOutputTokens).toBe(1000);
     expect(sentBody.generationConfig.responseSchema.type).toBe('OBJECT');
+  });
+
+  it('fails over from Gemini TimeoutError to Groq fast LLM when Gemini stalls', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    delete process.env.GEMINI_MODEL;
+
+    const timeoutErr = Object.assign(new Error('The operation was aborted due to timeout'), {
+      name: 'TimeoutError',
+    });
+
+    const mockFetch = jest
+      .fn()
+      .mockRejectedValueOnce(timeoutErr)
+      .mockRejectedValueOnce(timeoutErr)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  arabic: 'هلا والله!',
+                  translation: 'Hey there!',
+                  teaching: [{ type: 'encourage', content: 'Nice Omani greeting!' }],
+                  nextPrompts: ['الحمد لله تمام'],
+                }),
+              },
+            },
+          ],
+        }),
+      });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const reply = await generateResponse('Tutor', [{ role: 'user', content: 'هلا والله' }]);
+    expect(JSON.parse(reply).arabic).toBe('هلا والله!');
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect((mockFetch.mock.calls[2] as [string])[0]).toBe(
+      'https://api.groq.com/openai/v1/chat/completions'
+    );
   });
 
   it('automatically fails over when configured model is retired or returns 503', async () => {
     process.env.GEMINI_API_KEY = 'test-gemini-key';
-    process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+    process.env.GEMINI_MODEL = 'gemini-4-hydrogen';
 
     const mockFetch = jest
       .fn()
       .mockResolvedValueOnce({
         ok: false,
-        status: 400,
+        status: 503,
         json: async () => ({
-          error: { message: 'This model models/gemini-2.5-flash is no longer available to new users.' },
+          error: { message: 'High demand' },
         }),
       })
       .mockResolvedValueOnce({
@@ -164,12 +204,15 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     const reply = await generateResponse('Tutor', [{ role: 'user', content: 'مرحبا' }]);
     expect(JSON.parse(reply).arabic).toBe('حياك الله!');
     expect(mockFetch).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(String((mockFetch.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(firstBody.generationConfig.maxOutputTokens).toBe(2048);
+    expect(firstBody.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
     expect((mockFetch.mock.calls[1] as [string])[0]).toContain('gemini-flash-lite-latest:generateContent');
     const fallbackBody = JSON.parse(String((mockFetch.mock.calls[1] as [string, RequestInit])[1].body));
     expect(fallbackBody.generationConfig.thinkingConfig).toBeUndefined();
   });
 
-  it('throws AIProviderRateLimitError on Gemini HTTP 429', async () => {
+  it('throws AIProviderRateLimitError when all Gemini models return HTTP 429 and no Groq key exists', async () => {
     process.env.GEMINI_API_KEY = 'test-gemini-key';
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,

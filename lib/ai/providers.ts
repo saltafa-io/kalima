@@ -15,8 +15,10 @@ export type LLMProviderName = 'mock' | 'gemini' | 'openai';
 export type STTProviderName = 'mock' | 'groq' | 'openai';
 export type TTSProviderName = 'mock' | 'groq' | 'gemini' | 'openai';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 const FALLBACK_GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
+const DEFAULT_GROQ_LLM_MODEL = 'qwen/qwen3.8-27b';
+const FALLBACK_GROQ_LLM_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 const FALLBACK_GEMINI_TTS_MODELS = [
   'gemini-3.8-flash-tts',
@@ -26,6 +28,7 @@ const FALLBACK_GEMINI_TTS_MODELS = [
 const DEFAULT_GROQ_STT_MODEL = 'whisper-large-v3-turbo';
 const GROQ_TTS_MODEL = 'canopylabs/orpheus-arabic-saudi';
 const PROVIDER_TIMEOUT_MS = 15_000;
+const LLM_ATTEMPT_TIMEOUT_MS = 6_500;
 
 export function getGeminiModelCandidates(): string[] {
   const configured = process.env.GEMINI_MODEL?.trim();
@@ -175,6 +178,16 @@ const TUTOR_RESPONSE_SCHEMA = {
   propertyOrdering: ['arabic', 'translation', 'teaching', 'nextPrompts'],
 };
 
+function isTimeoutOrNetworkError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { name?: string; message?: string };
+  return (
+    err.name === 'TimeoutError' ||
+    err.name === 'AbortError' ||
+    /timeout|aborted|fetch failed|network/i.test(err.message || '')
+  );
+}
+
 async function callGeminiModel(
   model: string,
   apiKey: string,
@@ -189,24 +202,33 @@ async function callGeminiModel(
 
   const generationConfig = buildGeminiGenerationConfig(model, temperature, maxTokens);
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-      contents,
-      generationConfig,
-    }),
-    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-  });
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        contents,
+        generationConfig,
+      }),
+      signal: AbortSignal.timeout(LLM_ATTEMPT_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (isTimeoutOrNetworkError(err)) {
+      const msg = err instanceof Error ? err.message : 'request timed out';
+      return { fallbackReason: `${model}: ${msg}` };
+    }
+    return { fatalError: err instanceof Error ? err : new Error(String(err)) };
+  }
 
   if (response.status === 429) {
-    return { fatalError: new AIProviderRateLimitError('Gemini') };
+    return { fallbackReason: `${model}: rate limited (429)` };
   }
 
   const payload = (await response.json().catch(() => ({}))) as {
@@ -280,7 +302,87 @@ async function generateWithGemini(
     fallbackErrors.push(attempt.fallbackReason);
   }
 
+  if (fallbackErrors.length > 0 && fallbackErrors.every((reason) => reason.includes('(429)'))) {
+    throw new AIProviderRateLimitError('Gemini');
+  }
+
   throw new Error(fallbackErrors[fallbackErrors.length - 1] || 'Gemini models unavailable.');
+}
+
+async function generateWithGroqLLM(
+  systemPrompt: string,
+  conversationHistory: ChatMessage[],
+  temperature: number,
+  maxTokens: number
+): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY is not configured');
+  }
+
+  const configured = process.env.GROQ_LLM_MODEL?.trim();
+  const candidates = dedupeModels(configured || DEFAULT_GROQ_LLM_MODEL, FALLBACK_GROQ_LLM_MODELS);
+  const messages: Array<{ role: string; content: string }> = [
+    {
+      role: 'system',
+      content: `${systemPrompt}\n\nRespond strictly with a valid JSON object matching the required keys: arabic, translation, teaching, nextPrompts.`,
+    },
+    ...conversationHistory
+      .filter((msg) => msg.role !== 'system' && msg.content.trim().length > 0)
+      .map((msg) => ({
+        role: msg.role === 'assistant' ? 'assistant' : 'user',
+        content: msg.content,
+      })),
+  ];
+
+  const errors: string[] = [];
+  for (const model of candidates) {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          response_format: { type: 'json_object' },
+          temperature,
+          max_tokens: Math.min(Math.max(maxTokens, 512), 1000),
+        }),
+        signal: AbortSignal.timeout(LLM_ATTEMPT_TIMEOUT_MS),
+      });
+
+      if (response.status === 429) {
+        errors.push(`${model}: rate limited (429)`);
+        continue;
+      }
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        error?: { message?: string };
+      };
+
+      if (!response.ok) {
+        errors.push(`${model}: ${payload.error?.message || `HTTP ${response.status}`}`);
+        continue;
+      }
+
+      const text = payload.choices?.[0]?.message?.content?.trim();
+      if (text) {
+        return text;
+      }
+      errors.push(`${model}: empty response`);
+    } catch (err) {
+      errors.push(`${model}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  if (errors.length > 0 && errors.every((e) => e.includes('(429)'))) {
+    throw new AIProviderRateLimitError('Groq LLM');
+  }
+  throw new Error(errors[errors.length - 1] || 'Groq LLM unavailable.');
 }
 
 async function transcribeWithGroq(audioBlob: Blob): Promise<string> {
@@ -342,7 +444,15 @@ export async function generateResponse(
     return buildMockAgentResponse(conversationHistory);
   }
   if (provider === 'gemini') {
-    return generateWithGemini(systemPrompt, conversationHistory, temperature, maxTokens);
+    try {
+      return await generateWithGemini(systemPrompt, conversationHistory, temperature, maxTokens);
+    } catch (geminiErr) {
+      if (hasKey(process.env.GROQ_API_KEY) && process.env.AI_LLM_PROVIDER !== 'gemini') {
+        console.warn('Gemini LLM failed; failing over to Groq LLM:', geminiErr instanceof Error ? geminiErr.message : geminiErr);
+        return generateWithGroqLLM(systemPrompt, conversationHistory, temperature, maxTokens);
+      }
+      throw geminiErr;
+    }
   }
   return generateWithOpenAI(systemPrompt, conversationHistory, temperature);
 }
