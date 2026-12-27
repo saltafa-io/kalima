@@ -6,6 +6,7 @@ This document provides a detailed breakdown of the key files and directories in 
 
 ```txt
 kalima/
+├── AGENTS.md                       # Workspace rules: doc-sync checklist, comprehension-first UX & repo conventions.
 ├── .github/workflows/ci.yml        # GitHub Actions CI (tsc, lint, Jest, Next build, Playwright E2E).
 ├── middleware.ts                   # Root Next.js middleware for Supabase session refresh.
 ├── next.config.ts                  # Single Next.js configuration (strict TS build + NEXT_DIST_DIR override).
