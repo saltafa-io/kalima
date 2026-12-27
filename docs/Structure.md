@@ -81,7 +81,7 @@ kalima/
 │   ├── theme/
 │   │   ├── ThemeProvider.tsx       # Client theme store syncing editorial/studio/utility across localStorage & DOM.
 │   │   └── ThemeSwitcher.tsx       # Accessible live theme switcher dropdown rendered in header navigation.
-│   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and mobile bottom tab bar.
+│   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and 5-tab mobile bottom bar (Today, Tracks, Listen, Practice, Profile).
 │   ├── audio/
 │   │   ├── ArabicSpeakButton.tsx   # Safari-synchronous cached CDN / neural TTS playback with 0.75× slow toggle.
 │   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture (releases mic tracks on stop).
@@ -94,7 +94,7 @@ kalima/
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
-│   │   ├── agent.ts                # ArabicAIAgent orchestrating providers, pronunciation, and next steps.
+│   │   ├── agent.ts                # ArabicAIAgent orchestrating providers, comprehension-first replies, roleplay mission steps, and next steps.
 │   │   ├── agent.test.ts           # Unit tests for ArabicAIAgent mock/pronunciation/next-steps logic.
 │   │   ├── audio.ts                # Shared audio MIME normalization, size validation, and filename mapping.
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
