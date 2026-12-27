@@ -95,8 +95,8 @@ export default function DemoPage() {
       <div className="max-w-2xl mx-auto surface-card rounded-3xl p-5 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <span className="inline-block text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2.5 py-1 rounded-full">
-              Interactive Voice Sandbox · No Sign-In Required
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2.5 py-1 rounded-full whitespace-nowrap">
+              Voice Sandbox · No Sign-In
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
               Try the Arabic AI Tutor

@@ -123,12 +123,12 @@ export default function UserMenu() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-[var(--bg-header)] backdrop-blur-md border-b border-[var(--border-default)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-5 min-w-0">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-5 shrink-0">
             <Link
               href={session ? '/dashboard' : '/'}
               translate="no"
-              className="inline-flex items-center gap-2 font-bold text-lg sm:text-xl text-[var(--accent-primary)] hover:opacity-90 shrink-0 transition-opacity"
+              className="inline-flex items-center gap-2 font-bold text-lg sm:text-xl text-[var(--accent-primary)] hover:opacity-90 shrink-0 whitespace-nowrap transition-opacity"
             >
               <span className="font-arabic text-2xl leading-none" aria-hidden="true">
                 كليمة
@@ -178,7 +178,7 @@ export default function UserMenu() {
               {!session ? (
                 <Link
                   href="/auth"
-                  className="inline-flex items-center justify-center min-h-[38px] py-1.5 px-4 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] text-sm font-semibold rounded-full transition-colors touch-manipulation"
+                  className="inline-flex items-center justify-center min-h-[38px] py-1.5 px-4 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] text-sm font-semibold rounded-full whitespace-nowrap transition-colors touch-manipulation"
                 >
                   Sign In
                 </Link>

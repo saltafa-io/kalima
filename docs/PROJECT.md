@@ -91,7 +91,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_2Zc7nsr3zjjhUxxfYUTRU567NzQK` from `main` @ `1077ad8`, `READY`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_9xmdsudcp8Fgtxhapx6LsNESHM18` from `main` @ `eb1a005`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL=gemini-4-hydrogen`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
@@ -103,6 +103,11 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 4. **Live Beta Validation with GCC Users**: Gather real user retention metrics across Gulf & Omani tracks and test iOS Safari / Android Chrome voice playback (`1×` and `0.75×` slow mode) before adding optional Stripe/native mobile wrappers. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
 
 ## Changelog (versioned entries)
+
+- 2026-12-28 v0.9.30 — Fix(mobile): Prevent header wordmark clipping on iPhone and tighten `/demo` pill
+  - Files changed: `components/theme/ThemeSwitcher.tsx`, `components/auth/UserMenu.tsx`, `app/demo/page.tsx`, `docs/PROJECT.md`
+  - Reason: Visual inspection of live `390×844` iPhone screenshots on `dpl_9xmdsudcp8Fgtxhapx6LsNESHM18` showed the `Warm Editorial` theme dropdown clipping `Kalima` to `Kalin`, and the `/demo` eyebrow badge wrapping onto two lines. Render `ThemeSwitcher` as a compact icon+chevron pill on `<sm` with a full-surface native `<select>` (`text-base` to avoid iOS zoom), keep `كليمة Kalima` and `Sign In` `whitespace-nowrap`, and shorten the `/demo` pill to `Voice Sandbox · No Sign-In`.
+  - Notes: Verified live production smoke test (`66/66` CDN audio URLs `HTTP 200` `audio/wav`, direct Supabase CDN `presets/omani.wav` and `presets/omani-greeting.wav` playback at `1×` and `0.75×` with `preservesPitch: true`, live `/demo` reply, auth redirects, `0` console/page/network/runtime errors). Local `tsc --noEmit`, ESLint (`0` warnings/errors), and Playwright E2E (`10/10`) passed.
 
 - 2026-12-27 v0.9.29 — Feat(audio): Seed all 56 active GCC/Omani/Workplace phrases + 10 presets into CDN, fix streaming WAV headers, sanitize TTS text, and add 0.75× slow playback
   - Files changed: `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `lib/ai/speechPresets.ts`, `components/audio/ArabicSpeakButton.tsx`, `components/landing-page.tsx`, `app/demo/page.tsx`, `app/learn/LearnClient.tsx`, `scripts/seed-gcc-audio.mjs`, `docs/PROJECT.md`
