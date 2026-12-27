@@ -28,6 +28,7 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
   const resolvedParams = await searchParams;
   const modeRaw = Array.isArray(resolvedParams.mode) ? resolvedParams.mode[0] : resolvedParams.mode;
   const isReviewMode = modeRaw === 'review';
+  const isWarmupMode = modeRaw === 'warmup';
 
   let items: ListeningQuizItem[] = [];
   let dueItemIds: string[] = [];
@@ -71,8 +72,9 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
   return (
     <ListenQuizClient
       items={items}
-      initialPriorityIds={isReviewMode ? dueItemIds : []}
+      initialPriorityIds={isReviewMode || isWarmupMode ? dueItemIds : []}
       initialReviewMode={isReviewMode && dueItemIds.length > 0}
+      initialWarmupMode={isWarmupMode}
     />
   );
 }

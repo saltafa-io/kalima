@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
+import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
+import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
 import {
   getMissionById,
   getMissionOpenerAudioUrl,
@@ -57,7 +59,9 @@ export default function MissionClient({
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [inputText, setInputText] = useState(initialPrefill);
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
-  const [showHarakat, setShowHarakat] = useState(true);
+  const { prefs, updatePref } = useLearningPrefs();
+  const showHarakat = prefs.showHarakat;
+  const [openerEnglishRevealed, setOpenerEnglishRevealed] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isSavingCompletion, setIsSavingCompletion] = useState(false);
@@ -72,6 +76,7 @@ export default function MissionClient({
       setTurns([]);
       setCompletedSteps([]);
       setMissionSaved(false);
+      setOpenerEnglishRevealed(false);
       setShowHint(false);
       setError(null);
       setLastAudio(null);
@@ -87,6 +92,7 @@ export default function MissionClient({
     setCompletedSteps([]);
     setInputText(prefill);
     setLastAudio(null);
+    setOpenerEnglishRevealed(false);
     setShowHint(false);
     setMissionSaved(false);
     setError(null);
@@ -273,7 +279,7 @@ export default function MissionClient({
           )}
           <button
             type="button"
-            onClick={() => setShowHarakat((v) => !v)}
+            onClick={() => updatePref('showHarakat', !showHarakat)}
             className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-secondary)]"
           >
             {showHarakat ? (
@@ -382,19 +388,30 @@ export default function MissionClient({
           <p className="text-sm italic text-[var(--ink-muted)]">
             {activeMission.opener.transliteration}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {activeMission.opener.chunks.map((chunk, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs"
-              >
-                <span className="font-arabic text-sm font-semibold text-[var(--ink-primary)]" dir="rtl">
-                  {chunk.arabic}
-                </span>
-                <span className="text-[var(--ink-muted)]">=</span>
-                <span className="text-[var(--ink-secondary)] font-medium">{chunk.meaning}</span>
-              </span>
-            ))}
+          <ArabicChunkPills
+            chunks={activeMission.opener.chunks}
+            lang={activeMission.speechLang}
+            ariaLabel="Mission opener breakdown"
+          />
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setOpenerEnglishRevealed((prev) => !prev)}
+              aria-expanded={openerEnglishRevealed}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent-border)] transition-colors touch-manipulation"
+            >
+              {openerEnglishRevealed ? (
+                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{openerEnglishRevealed ? 'Hide English' : 'Show English'}</span>
+            </button>
+            {openerEnglishRevealed && (
+              <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
+                {activeMission.opener.english}
+              </p>
+            )}
           </div>
         </div>
 
@@ -402,7 +419,7 @@ export default function MissionClient({
           <div key={idx} className="space-y-2.5">
             <div className="flex justify-end">
               <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
-                <p className="font-arabic text-lg">{turn.user.text}</p>
+                <p className="font-arabic text-lg" dir="rtl">{turn.user.text}</p>
                 {turn.user.hasAudio && (
                   <span className="block text-xs opacity-85 mt-0.5">Voice recording analyzed</span>
                 )}
@@ -451,6 +468,8 @@ export default function MissionClient({
             onResult={(t) => setInputText(t)}
             onRecordingChange={() => {}}
             onRecordingComplete={(blob) => setLastAudio(blob)}
+            onSendRecording={(blob) => sendTurn(inputText, blob)}
+            isSending={isReplying}
             recordedAudio={lastAudio}
             onDiscardRecording={() => setLastAudio(null)}
             expectedText={activeMission.steps[completedSteps.length]?.sampleArabic}
@@ -479,12 +498,13 @@ export default function MissionClient({
               Try replying:
             </span>
             {promptSuggestions.map((prompt, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setInputText(prompt)}
-                className="text-sm px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] font-arabic"
-              >
+                <button
+                  key={idx}
+                  type="button"
+                  dir="rtl"
+                  onClick={() => setInputText(prompt)}
+                  className="text-sm px-3 py-1.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] font-arabic"
+                >
                 {prompt}
               </button>
             ))}
@@ -511,13 +531,22 @@ export default function MissionClient({
                     {activeHint.transliteration ? ` · ${activeHint.transliteration}` : ''}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setInputText(activeHint.arabic)}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] shrink-0"
-                >
-                  Use hint
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <ArabicSpeakButton
+                    text={activeHint.arabic}
+                    lang={activeMission.speechLang}
+                    label="Listen"
+                    disableServerFallback
+                    compact
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setInputText(activeHint.arabic)}
+                    className="px-3.5 py-1.5 min-h-[34px] rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] shrink-0"
+                  >
+                    Use hint
+                  </button>
+                </div>
               </div>
             )}
           </div>

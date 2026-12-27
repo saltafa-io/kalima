@@ -12,6 +12,7 @@ import {
   Globe,
   MapPin,
   Mic,
+  RefreshCw,
   Sparkles,
   Volume2,
   X,
@@ -55,6 +56,7 @@ const STARTER_TRACKS = [
 export default function LandingPage() {
   const [selectedPhraseId, setSelectedPhraseId] = useState<string>(LANDING_SHOWCASE_PRESETS[0].id);
   const [showHarakat, setShowHarakat] = useState<boolean>(true);
+  const [contrastOmani, setContrastOmani] = useState<boolean>(false);
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistName, setWaitlistName] = useState('');
@@ -289,8 +291,26 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-4 py-3 text-sm text-[var(--accent-secondary-ink)] leading-relaxed">
-                  <span className="font-semibold">Local tip:</span> {activePhrase.culturalNote}
+                <div className="rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-4 py-3 text-sm text-[var(--accent-secondary-ink)] leading-relaxed space-y-2.5">
+                  <p>
+                    <span className="font-semibold">Local tip:</span> {activePhrase.culturalNote}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--accent-secondary-border)]/70">
+                    <span className="text-xs font-semibold">
+                      Gulf ↔ Omani swap:{' '}
+                      <span className="font-arabic text-sm" dir="rtl">
+                        {contrastOmani ? 'بَغَيْت / هَيْن / وَاجِد / تُو' : 'أَبْغِي / وَيْن / وَايِد / الْحِين'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setContrastOmani((v) => !v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] hover:border-[var(--accent-border)] transition-colors touch-manipulation"
+                    >
+                      <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                      <span>{contrastOmani ? 'Show Gulf' : 'Show Omani'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

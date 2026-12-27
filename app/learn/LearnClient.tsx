@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
+import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
 import {
   getDialectMeta,
   getSpeechLanguageForDialect,
@@ -104,9 +105,10 @@ export default function LearnClient({
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [showHarakat, setShowHarakat] = useState(true);
+  const { prefs, updatePref } = useLearningPrefs();
+  const showHarakat = prefs.showHarakat;
+  const showTransliteration = prefs.showTransliteration;
   const [showEnglish, setShowEnglish] = useState(true);
-  const [showTransliteration, setShowTransliteration] = useState(true);
   const [showHint, setShowHint] = useState(false);
 
   const [practicedTurnCount, setPracticedTurnCount] = useState(() => initialTurns.length);
@@ -496,7 +498,7 @@ export default function LearnClient({
             {currentItem.content_arabic_vocalized && (
               <button
                 type="button"
-                onClick={() => setShowHarakat((v) => !v)}
+                onClick={() => updatePref('showHarakat', !showHarakat)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
                 {showHarakat ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
@@ -516,7 +518,7 @@ export default function LearnClient({
             {currentItem.content_transliteration && (
               <button
                 type="button"
-                onClick={() => setShowTransliteration((v) => !v)}
+                onClick={() => updatePref('showTransliteration', !showTransliteration)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
               >
                 {showTransliteration ? 'Hide Pronunciation' : 'Show Pronunciation'}
@@ -574,6 +576,8 @@ export default function LearnClient({
             <VoiceRecorder
               onResult={(t) => setInputText(t)}
               onRecordingComplete={handleRecordingComplete}
+              onSendRecording={(blob) => sendTurn(inputText, blob)}
+              isSending={isAgentReplying}
               onRecordingChange={() => {}}
               recordedAudio={lastAudio}
               onDiscardRecording={() => setLastAudio(null)}
@@ -644,13 +648,22 @@ export default function LearnClient({
                           : ''}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setInputText(latestTurn.agent.hint!.arabic)}
-                      className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] hover:border-[var(--accent-border)] transition-colors shrink-0"
-                    >
-                      Use hint
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <ArabicSpeakButton
+                        text={latestTurn.agent.hint.arabic}
+                        lang={activeSpeechLang}
+                        label="Listen"
+                        disableServerFallback
+                        compact
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setInputText(latestTurn.agent.hint!.arabic)}
+                        className="px-3.5 py-1.5 min-h-[34px] rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] hover:border-[var(--accent-border)] transition-colors shrink-0"
+                      >
+                        Use hint
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

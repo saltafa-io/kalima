@@ -179,6 +179,34 @@ export default function DashboardClient({
           </button>
         </section>
 
+        {/* Primary Low-Friction Daily Habit */}
+        <section
+          className="surface-card rounded-3xl p-5 sm:p-6 border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{ background: 'var(--hero-surface)' }}
+          aria-label="Daily 3-minute warmup"
+        >
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)]">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              3-Min Daily Habit · Zero Quota
+            </span>
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--ink-primary)]">
+              Ready for today&apos;s quick warmup?
+            </h2>
+            <p className="text-sm text-[var(--ink-secondary)]">
+              1. Catch 3 quick audio clips → 2. Jump into a 3-step GCC roleplay mission.
+            </p>
+          </div>
+          <Link
+            href="/listen?mode=warmup"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold text-sm transition-colors shrink-0 touch-manipulation"
+          >
+            <Headphones className="w-4 h-4" aria-hidden="true" />
+            <span>Start 3-Min Warmup</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </section>
+
         {/* Streak & Recent Activity */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="surface-card p-6 rounded-3xl flex items-center gap-4">

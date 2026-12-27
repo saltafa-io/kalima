@@ -1,17 +1,36 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, RotateCcw, Square, Trash2 } from 'lucide-react';
+import { Mic, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
 
 interface VoiceRecorderProps {
   onResult?: (result: string) => void;
   onRecordingChange: (isRecording: boolean) => void;
   onRecordingComplete?: (blob: Blob) => void;
+  onSendRecording?: (blob: Blob) => void;
+  isSending?: boolean;
   recordedAudio?: Blob | null;
   onDiscardRecording?: () => void;
   expectedText?: string;
   language?: string;
   maxDurationMs?: number;
+}
+
+function formatDuration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function triggerHaptic(ms: number = 10) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // Progressive enhancement only
+  }
 }
 
 const DEFAULT_MAX_DURATION_MS = 60_000;
@@ -28,6 +47,8 @@ export default function VoiceRecorder({
   onResult,
   onRecordingChange,
   onRecordingComplete,
+  onSendRecording,
+  isSending = false,
   recordedAudio,
   onDiscardRecording,
   expectedText,
@@ -35,6 +56,7 @@ export default function VoiceRecorder({
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
 }: VoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [internalBlob, setInternalBlob] = useState<Blob | null>(null);
@@ -45,6 +67,7 @@ export default function VoiceRecorder({
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const onResultRef = useRef(onResult);
   const onRecordingChangeRef = useRef(onRecordingChange);
@@ -121,9 +144,7 @@ export default function VoiceRecorder({
 
         recognitionRef.current = recog;
       } else if (onResultRef.current || expectedText) {
-        setNotice(
-          'Live speech-to-text is unavailable in this browser — audio recording will still be analyzed when sent.'
-        );
+        setNotice('Voice will be transcribed when you send.');
       }
     } catch (err) {
       console.error('SpeechRecognition init error', err);
@@ -145,15 +166,20 @@ export default function VoiceRecorder({
     };
   }, [language, expectedText]);
 
-  const clearMaxTimer = () => {
+  const clearTimers = () => {
     if (maxTimerRef.current) {
       clearTimeout(maxTimerRef.current);
       maxTimerRef.current = null;
     }
+    if (elapsedTimerRef.current) {
+      clearInterval(elapsedTimerRef.current);
+      elapsedTimerRef.current = null;
+    }
   };
 
   const stopRecording = () => {
-    clearMaxTimer();
+    clearTimers();
+    triggerHaptic(8);
     try {
       if (recognitionRef.current && recognitionRef.current.stop) {
         try {
@@ -239,12 +265,17 @@ export default function VoiceRecorder({
         recorderRef.current.start();
       }
 
-      clearMaxTimer();
+      clearTimers();
+      setElapsedSec(0);
+      elapsedTimerRef.current = setInterval(() => {
+        setElapsedSec((prev) => prev + 1);
+      }, 1000);
       maxTimerRef.current = setTimeout(() => {
         stopRecording();
         setNotice('Recording automatically stopped at the 60-second limit.');
       }, maxDurationMs);
 
+      triggerHaptic(12);
       setIsRecording(true);
       onRecordingChangeRef.current(true);
     } catch (err) {
@@ -258,7 +289,7 @@ export default function VoiceRecorder({
   // Release microphone stream tracks and timers on unmount
   useEffect(() => {
     return () => {
-      clearMaxTimer();
+      clearTimers();
       if (recorderRef.current && recorderRef.current.state !== 'inactive') {
         try {
           recorderRef.current.stop();
@@ -300,6 +331,9 @@ export default function VoiceRecorder({
     );
   }
 
+  const maxDurationSec = Math.max(1, Math.round(maxDurationMs / 1000));
+  const timerPct = Math.min(100, Math.round((elapsedSec / maxDurationSec) * 100));
+
   return (
     <div className="space-y-2 w-full">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -316,14 +350,40 @@ export default function VoiceRecorder({
           {isRecording ? <Square className="w-4 h-4" aria-hidden="true" /> : <Mic className="w-4 h-4" aria-hidden="true" />}
           <span>{isRecording ? 'Stop' : 'Speak'}</span>
         </button>
-        <span className="text-sm text-[var(--ink-secondary)] font-arabic">
-          {isRecording ? 'جارِ التسجيل…' : 'اضغط للتسجيل'}
-        </span>
+        {isRecording ? (
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--danger-ink)] tabular-nums">
+            <span>{formatDuration(elapsedSec)} / {formatDuration(maxDurationSec)}</span>
+          </span>
+        ) : (
+          <span className="text-sm text-[var(--ink-secondary)] font-arabic">
+            اضغط للتسجيل
+          </span>
+        )}
       </div>
+
+      {isRecording && (
+        <div className="w-full max-w-[260px] h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden" aria-hidden="true">
+          <div
+            className="h-1.5 rounded-full bg-[var(--danger-ink)] transition-[width] duration-300"
+            style={{ width: `${timerPct}%` }}
+          />
+        </div>
+      )}
 
       {previewUrl && !isRecording && (
         <div className="flex flex-wrap items-center gap-2 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl px-3 py-2">
-          <audio controls src={previewUrl} className="h-8 max-w-[230px]" aria-label="Recorded audio preview" />
+          <audio controls src={previewUrl} className="h-8 max-w-[210px]" aria-label="Recorded audio preview" />
+          {onSendRecording && activeBlob && (
+            <button
+              type="button"
+              disabled={isSending}
+              onClick={() => onSendRecording(activeBlob)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] disabled:opacity-50 text-[var(--accent-primary-ink)] transition-colors touch-manipulation"
+            >
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isSending ? 'Sending…' : 'Send Voice'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleDiscard}

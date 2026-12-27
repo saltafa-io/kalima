@@ -31,5 +31,28 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'maskable',
       },
     ],
+    shortcuts: [
+      {
+        name: '3-Min Daily Warmup',
+        short_name: 'Warmup',
+        description: '3 quick listening clips to keep your ear sharp',
+        url: '/listen?mode=warmup',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+      },
+      {
+        name: 'Listening Quiz',
+        short_name: 'Listen',
+        description: 'Zero-quota GCC & Omani ear training',
+        url: '/listen',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+      },
+      {
+        name: 'Build & Roleplay',
+        short_name: 'Practice',
+        description: 'Sentence Builder & 5 multi-voice missions',
+        url: '/practice',
+        icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+      },
+    ],
   };
 }

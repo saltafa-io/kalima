@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
+import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
 import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
 import type { AgentResponse, TeachingAction } from '@/types/agent';
 
@@ -62,22 +63,9 @@ export default function TutorReplyCard({
         <p className="text-sm italic text-[var(--ink-muted)]">{agent.transliteration}</p>
       )}
 
-      {/* Literal word/chunk breakdown for instant comprehension */}
+      {/* Interactive literal chunk breakdown */}
       {agent.chunks && agent.chunks.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-0.5" aria-label="Phrase breakdown">
-          {agent.chunks.map((chunk, cIdx) => (
-            <span
-              key={cIdx}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs"
-            >
-              <span className="font-arabic text-sm font-semibold text-[var(--ink-primary)]" dir="rtl">
-                {chunk.arabic}
-              </span>
-              <span className="text-[var(--ink-muted)]">=</span>
-              <span className="text-[var(--ink-secondary)] font-medium">{chunk.meaning}</span>
-            </span>
-          ))}
-        </div>
+        <ArabicChunkPills chunks={agent.chunks} lang={speechLang} ariaLabel="Phrase breakdown" />
       )}
 
       {/* Tap-to-peek English translation so learners decode Arabic first */}

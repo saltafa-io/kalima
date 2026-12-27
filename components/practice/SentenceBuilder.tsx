@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
+import ArabicSpeakButton, { playArabicImmediate } from '@/components/audio/ArabicSpeakButton';
+import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
+import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
 import {
   buildFrameSentence,
   SENTENCE_FRAMES,
   type BuilderDialect,
 } from '@/lib/content/sentenceFrames';
-import { ArrowRight, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, RefreshCw, Volume2 } from 'lucide-react';
 
 interface SentenceBuilderProps {
   initialDialect?: BuilderDialect;
@@ -21,15 +23,37 @@ export default function SentenceBuilder({
   const [selectedFrameId, setSelectedFrameId] = useState(SENTENCE_FRAMES[0].id);
   const [slotIndex, setSlotIndex] = useState(0);
   const [dialect, setDialect] = useState<BuilderDialect>(initialDialect);
-  const [showHarakat, setShowHarakat] = useState(true);
+  const { prefs, updatePref } = useLearningPrefs();
+  const showHarakat = prefs.showHarakat;
+  const autoHear = prefs.autoHearBuilder;
 
   const frame =
     SENTENCE_FRAMES.find((f) => f.id === selectedFrameId) || SENTENCE_FRAMES[0];
   const built = buildFrameSentence(frame, slotIndex, dialect);
 
+  const maybeHearBuilt = (nextSlotIdx: number, nextDialect: BuilderDialect) => {
+    if (!autoHear) return;
+    const nextBuilt = buildFrameSentence(frame, nextSlotIdx, nextDialect);
+    playArabicImmediate(nextBuilt.arabicVocalized, {
+      lang: nextBuilt.speechLang,
+      disableServerFallback: true,
+    });
+  };
+
   const handleSelectFrame = (frameId: string) => {
     setSelectedFrameId(frameId);
     setSlotIndex(0);
+  };
+
+  const handleSwapDialect = () => {
+    const nextDialect: BuilderDialect = dialect === 'gulf' ? 'omani' : 'gulf';
+    setDialect(nextDialect);
+    maybeHearBuilt(slotIndex, nextDialect);
+  };
+
+  const handleSelectSlot = (idx: number) => {
+    setSlotIndex(idx);
+    maybeHearBuilt(idx, dialect);
   };
 
   return (
@@ -69,7 +93,7 @@ export default function SentenceBuilder({
             {frame.hasDialectSwap && (
               <button
                 type="button"
-                onClick={() => setDialect((d) => (d === 'gulf' ? 'omani' : 'gulf'))}
+                onClick={handleSwapDialect}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] hover:opacity-90 transition-opacity touch-manipulation"
                 aria-label="Swap dialect between Gulf and Omani"
               >
@@ -79,7 +103,21 @@ export default function SentenceBuilder({
             )}
             <button
               type="button"
-              onClick={() => setShowHarakat((v) => !v)}
+              onClick={() => updatePref('autoHearBuilder', !autoHear)}
+              aria-pressed={autoHear}
+              title="Automatically speak when swapping blocks (free device voice)"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                autoHear
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Auto-hear</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updatePref('showHarakat', !showHarakat)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors touch-manipulation"
             >
               {showHarakat ? (
@@ -103,21 +141,13 @@ export default function SentenceBuilder({
           <p className="text-base italic text-[var(--ink-muted)]">{built.transliteration}</p>
         </div>
 
-        {/* Live chunk breakdown */}
-        <div className="flex flex-wrap justify-center gap-2" aria-label="Sentence chunks">
-          {built.chunks.map((chunk, idx) => (
-            <span
-              key={idx}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)] text-xs"
-            >
-              <span className="font-arabic text-sm font-semibold text-[var(--ink-primary)]" dir="rtl">
-                {chunk.arabic}
-              </span>
-              <span className="text-[var(--ink-muted)]">=</span>
-              <span className="text-[var(--ink-secondary)] font-medium">{chunk.meaning}</span>
-            </span>
-          ))}
-        </div>
+        {/* Live interactive chunk breakdown */}
+        <ArabicChunkPills
+          chunks={built.chunks}
+          lang={built.speechLang}
+          centered
+          ariaLabel="Sentence chunks"
+        />
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2 border-t border-[var(--border-default)]">
           <ArabicSpeakButton
@@ -152,7 +182,7 @@ export default function SentenceBuilder({
               <button
                 key={slot.id}
                 type="button"
-                onClick={() => setSlotIndex(idx)}
+                onClick={() => handleSelectSlot(idx)}
                 className={`flex items-center justify-between gap-3 px-4 py-3 min-h-[52px] rounded-2xl border text-left transition-colors touch-manipulation ${
                   active
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--ink-primary)]'

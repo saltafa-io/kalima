@@ -42,6 +42,7 @@ kalima/
 │   ├── listen-quiz.spec.ts         # Authenticated /listen 10-clip ear-training quiz, mobile 5th tab & overflow check.
 │   ├── practice.spec.ts            # Sentence Builder Gulf/Omani swap, /practice roleplay mission & DB persistence.
 │   ├── phase-c.spec.ts             # PWA manifest/SW/icons, POST /api/demo 400, 390px Build tab, and Today's Queue review flow.
+│   ├── phase-d-ux.spec.ts          # 3-Min Warmup flow, manifest shortcuts, persistent Harakat pref, opener English & chunk pills.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -62,9 +63,9 @@ kalima/
 │   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.
 │   ├── listen/
-│   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip quiz, ?mode=review priority queue & offline audio card.
+│   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip quiz, ?mode=review/warmup, Autoplay, keys 1-4/R & offline card.
 │   │   └── page.tsx                # Authenticated Server Component loading listening pool + due review IDs.
-│   ├── manifest.ts                 # Next.js Web App Manifest (/manifest.webmanifest) with standalone PWA icons.
+│   ├── manifest.ts                 # Next.js Web App Manifest (/manifest.webmanifest) with PWA icons & quick shortcuts.
 │   ├── practice/
 │   │   ├── PracticeClient.tsx      # Segmented hub combining Sentence Builder & Roleplay Missions.
 │   │   └── page.tsx                # Authenticated Server Component loading mission progress & quota.
@@ -95,10 +96,11 @@ kalima/
 │   │   └── ThemeSwitcher.tsx       # Accessible live theme switcher dropdown rendered in header navigation.
 │   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and 5-tab mobile bottom bar (Today, Tracks, Listen, Practice, Profile).
 │   ├── audio/
-│   │   ├── ArabicSpeakButton.tsx   # Safari-synchronous cached CDN / neural TTS playback with 0.75× slow toggle.
-│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture (releases mic tracks on stop).
+│   │   ├── ArabicSpeakButton.tsx   # Single-speaker coordinated cached CDN / TTS playback, 0.75× slow toggle & playArabicImmediate().
+│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder with live timer, thumb-zone Send Voice & track release.
 │   ├── conversation/
-│   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, chunks, tap-to-peek English).
+│   │   ├── ArabicChunkPills.tsx    # Interactive tappable chunk pills (free instant browser TTS, zero Orpheus quota).
+│   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, tappable chunks, tap-to-peek English).
 │   ├── feedback/PronunciationFeedback.tsx # Calm Understood! status pill with collapsible Details score panel.
 │   ├── practice/
 │   │   ├── MissionClient.tsx       # 5 multi-voice 3-step GCC roleplay missions with live checklist & DB saves.
@@ -126,6 +128,9 @@ kalima/
 │   │   ├── missions.test.ts        # Unit tests for mission catalog & mock step completion heuristic.
 │   │   ├── sentenceFrames.ts       # 6 reusable Gulf/Omani Lego-block sentence frames & builder helper.
 │   │   └── sentenceFrames.test.ts  # Unit tests for sentence frame swaps & chunk output.
+│   ├── hooks/
+│   │   ├── useLearningPrefs.ts     # SSR-safe localStorage hook (showHarakat, showTransliteration, autoPlayQuiz, autoHearBuilder).
+│   │   └── useLearningPrefs.test.ts # Unit tests for preference parsing, recovery & round-tripping.
 │   ├── pwa/
 │   │   ├── offlineAudio.ts         # Cache API helpers (kalima-audio-v1) for deduplicated WAV pre-caching & clearing.
 │   │   └── offlineAudio.test.ts    # Unit tests for offline audio URL filtering and progress math.

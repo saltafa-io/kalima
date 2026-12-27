@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
+import ArabicSpeakButton, { playArabicImmediate } from '@/components/audio/ArabicSpeakButton';
 import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
+import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
 import {
   buildListeningQuizRounds,
   DEFAULT_QUIZ_ROUND_COUNT,
@@ -23,12 +24,16 @@ import {
   Headphones,
   RotateCcw,
   Sparkles,
+  Volume2,
 } from 'lucide-react';
+
+const WARMUP_ROUND_COUNT = 3;
 
 interface ListenQuizClientProps {
   items: ListeningQuizItem[];
   initialPriorityIds?: string[];
   initialReviewMode?: boolean;
+  initialWarmupMode?: boolean;
 }
 
 interface RoundResult {
@@ -41,21 +46,26 @@ export default function ListenQuizClient({
   items,
   initialPriorityIds = [],
   initialReviewMode = false,
+  initialWarmupMode = false,
 }: ListenQuizClientProps) {
+  const { prefs, updatePref } = useLearningPrefs();
+  const showHarakat = prefs.showHarakat;
+  const autoPlay = prefs.autoPlayQuiz;
+
   const [filter, setFilter] = useState<QuizFilterKey>('all');
   const [reviewModeActive, setReviewModeActive] = useState(
     initialReviewMode && initialPriorityIds.length > 0
   );
+  const [warmupModeActive, setWarmupModeActive] = useState(initialWarmupMode);
   const [rounds, setRounds] = useState<ListeningQuizRound[]>(() =>
     buildListeningQuizRounds(filterQuizItems(items, 'all'), {
-      count: DEFAULT_QUIZ_ROUND_COUNT,
+      count: initialWarmupMode ? WARMUP_ROUND_COUNT : DEFAULT_QUIZ_ROUND_COUNT,
       priorityIds: initialPriorityIds,
     })
   );
   const [roundIndex, setRoundIndex] = useState(0);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
   const [arabicPeeked, setArabicPeeked] = useState(false);
-  const [showHarakat, setShowHarakat] = useState(true);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [completed, setCompleted] = useState(false);
 
@@ -65,6 +75,7 @@ export default function ListenQuizClient({
     const pool = filterQuizItems(items, nextFilter);
     setFilter(nextFilter);
     setReviewModeActive(false);
+    setWarmupModeActive(false);
     setRounds(
       buildListeningQuizRounds(pool, {
         count: DEFAULT_QUIZ_ROUND_COUNT,
@@ -87,30 +98,48 @@ export default function ListenQuizClient({
   const totalCorrectCount = results.filter((r) => r.correct).length;
   const missedItems = results.filter((r) => !r.correct).map((r) => r.item);
 
-  const handleSelectChoice = (choice: ListeningQuizChoice) => {
-    if (!currentRound || isAnswered) return;
-    setSelectedChoiceId(choice.id);
-    setResults((prev) => [
-      ...prev,
-      {
-        item: currentRound.item,
-        correct: choice.isCorrect,
-        usedArabicHint: arabicPeeked,
-      },
-    ]);
-    // Persist spaced-review state in the background without blocking offline quiz flow
-    fetch('/api/listen/attempt', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        itemId: currentRound.item.id,
-        correct: choice.isCorrect,
-        usedArabicHint: arabicPeeked,
-      }),
-    }).catch(() => undefined);
-  };
+  const speechLangForItem = useCallback(
+    (item: ListeningQuizItem) =>
+      getSpeechLanguageForDialect(
+        item.dialect === 'omani' ? 'omani' : item.dialect === 'msa' ? 'msa' : 'gulf'
+      ),
+    []
+  );
 
-  const handleNext = () => {
+  const handleSelectChoice = useCallback(
+    (choice: ListeningQuizChoice) => {
+      if (!currentRound || isAnswered) return;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(choice.isCorrect ? 10 : 22);
+        }
+      } catch {
+        // Progressive enhancement only
+      }
+      setSelectedChoiceId(choice.id);
+      setResults((prev) => [
+        ...prev,
+        {
+          item: currentRound.item,
+          correct: choice.isCorrect,
+          usedArabicHint: arabicPeeked,
+        },
+      ]);
+      // Persist spaced-review state in the background without blocking offline quiz flow
+      fetch('/api/listen/attempt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          itemId: currentRound.item.id,
+          correct: choice.isCorrect,
+          usedArabicHint: arabicPeeked,
+        }),
+      }).catch(() => undefined);
+    },
+    [arabicPeeked, currentRound, isAnswered]
+  );
+
+  const handleNext = useCallback(() => {
     if (roundIndex + 1 >= rounds.length) {
       setCompleted(true);
       if (typeof window !== 'undefined') {
@@ -118,16 +147,73 @@ export default function ListenQuizClient({
       }
       return;
     }
-    setRoundIndex((prev) => prev + 1);
+    const nextIdx = roundIndex + 1;
+    const nextRound = rounds[nextIdx];
+    setRoundIndex(nextIdx);
     setSelectedChoiceId(null);
     setArabicPeeked(false);
-  };
+
+    // Trigger next clip synchronously inside the tap gesture so iOS Safari allows autoplay
+    if (autoPlay && nextRound) {
+      playArabicImmediate(
+        nextRound.item.contentArabicVocalized || nextRound.item.contentArabic,
+        {
+          audioUrl: nextRound.item.audioUrl,
+          lang: speechLangForItem(nextRound.item),
+        }
+      );
+    }
+  }, [autoPlay, roundIndex, rounds, speechLangForItem]);
+
+  // Desktop keyboard shortcuts: 1-4 pick choice, R replay, Enter next
+  useEffect(() => {
+    if (completed || !currentRound) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key.toLowerCase() === 'r') {
+        event.preventDefault();
+        playArabicImmediate(
+          currentRound.item.contentArabicVocalized || currentRound.item.contentArabic,
+          {
+            audioUrl: currentRound.item.audioUrl,
+            lang: speechLangForItem(currentRound.item),
+          }
+        );
+        return;
+      }
+
+      if (!isAnswered && ['1', '2', '3', '4'].includes(event.key)) {
+        const idx = Number.parseInt(event.key, 10) - 1;
+        const choice = currentRound.choices[idx];
+        if (choice) {
+          event.preventDefault();
+          handleSelectChoice(choice);
+        }
+        return;
+      }
+
+      if (isAnswered && event.key === 'Enter') {
+        event.preventDefault();
+        handleNext();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [completed, currentRound, handleNext, handleSelectChoice, isAnswered, speechLangForItem]);
 
   const progressPct =
     rounds.length > 0 ? Math.round(((roundIndex + (isAnswered ? 1 : 0)) / rounds.length) * 100) : 0;
-
-  const speechLangForItem = (item: ListeningQuizItem) =>
-    getSpeechLanguageForDialect(item.dialect === 'omani' ? 'omani' : item.dialect === 'msa' ? 'msa' : 'gulf');
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
@@ -138,9 +224,11 @@ export default function ListenQuizClient({
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2.5 py-1 rounded-full">
                 <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
-                {reviewModeActive
-                  ? `Reviewing ${initialPriorityIds.length} Due Today`
-                  : 'Ear Training · Zero Quota'}
+                {warmupModeActive
+                  ? '3-Min Warmup · Step 1 of 2'
+                  : reviewModeActive
+                    ? `Reviewing ${initialPriorityIds.length} Due Today`
+                    : 'Ear Training · Zero Quota'}
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
                 Listening Quiz
@@ -150,9 +238,25 @@ export default function ListenQuizClient({
               </p>
             </div>
             {rounds.length > 0 && !completed && (
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] tabular-nums shrink-0">
-                Round {roundIndex + 1} / {rounds.length}
-              </span>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => updatePref('autoPlayQuiz', !autoPlay)}
+                  aria-pressed={autoPlay}
+                  title="Play next clip automatically when you tap Next Clip"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                    autoPlay
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)]'
+                  }`}
+                >
+                  <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Autoplay</span>
+                </button>
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] tabular-nums shrink-0">
+                  Round {roundIndex + 1} / {rounds.length}
+                </span>
+              </div>
             )}
           </div>
 
@@ -236,25 +340,52 @@ export default function ListenQuizClient({
             )}
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() =>
-                  startNewQuiz(
-                    filter,
-                    missedItems.map((m) => m.id)
-                  )
-                }
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors touch-manipulation"
-              >
-                <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                <span>Play Another {Math.min(DEFAULT_QUIZ_ROUND_COUNT, filteredPool.length)}-Clip Round</span>
-              </button>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center justify-center px-5 py-3 min-h-[46px] rounded-full bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold hover:border-[var(--border-strong)] transition-colors"
-              >
-                Back to Dashboard
-              </Link>
+              {warmupModeActive ? (
+                <>
+                  <Link
+                    href="/practice?tab=missions"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors touch-manipulation"
+                  >
+                    <span>Step 2: Try a Roleplay Mission</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startNewQuiz(
+                        filter,
+                        missedItems.map((m) => m.id)
+                      )
+                    }
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                    <span>Play {Math.min(DEFAULT_QUIZ_ROUND_COUNT, filteredPool.length)}-Clip Round</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startNewQuiz(
+                        filter,
+                        missedItems.map((m) => m.id)
+                      )
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold transition-colors touch-manipulation"
+                  >
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                    <span>Play Another {Math.min(DEFAULT_QUIZ_ROUND_COUNT, filteredPool.length)}-Clip Round</span>
+                  </button>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center justify-center px-5 py-3 min-h-[46px] rounded-full bg-[var(--bg-subtle)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    Back to Dashboard
+                  </Link>
+                </>
+              )}
             </div>
           </section>
         ) : currentRound ? (
@@ -316,7 +447,7 @@ export default function ListenQuizClient({
                 {isAnswered && currentRound.item.contentArabicVocalized && (
                   <button
                     type="button"
-                    onClick={() => setShowHarakat((prev) => !prev)}
+                    onClick={() => updatePref('showHarakat', !showHarakat)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
                   >
                     {showHarakat ? 'Hide Harakat' : 'Show Harakat'}
@@ -350,9 +481,12 @@ export default function ListenQuizClient({
                     type="button"
                     disabled={isAnswered}
                     onClick={() => handleSelectChoice(choice)}
-                    className={`w-full text-left px-4 py-3.5 min-h-[52px] rounded-2xl border text-base transition-colors touch-manipulation ${styleClass}`}
+                    className={`w-full text-left px-4 py-3.5 min-h-[52px] rounded-2xl border text-base transition-colors touch-manipulation flex items-center justify-between gap-3 ${styleClass}`}
                   >
-                    {choice.english}
+                    <span>{choice.english}</span>
+                    <span className="hidden sm:inline text-xs font-semibold text-[var(--ink-muted)] tabular-nums shrink-0">
+                      {currentRound.choices.indexOf(choice) + 1}
+                    </span>
                   </button>
                 );
               })}
