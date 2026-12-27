@@ -17,6 +17,7 @@ const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
 interface TutorReplyCardProps {
   agent: AgentResponse;
   speechLang: string;
+  voice?: string | null;
   showHarakat: boolean;
   showTransliteration?: boolean;
   disableServerFallback?: boolean;
@@ -25,6 +26,7 @@ interface TutorReplyCardProps {
 export default function TutorReplyCard({
   agent,
   speechLang,
+  voice = null,
   showHarakat,
   showTransliteration = true,
   disableServerFallback = false,
@@ -47,6 +49,7 @@ export default function TutorReplyCard({
         <div className="shrink-0">
           <ArabicSpeakButton
             text={ttsArabic}
+            voice={voice}
             lang={speechLang}
             label="Listen"
             disableServerFallback={disableServerFallback}

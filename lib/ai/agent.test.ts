@@ -212,4 +212,29 @@ describe('ArabicAIAgent', () => {
       transliteration: 'Wajid zayn',
     });
   });
+
+  it('tracks and sanitizes roleplay mission step indices cleanly', async () => {
+    jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
+      JSON.stringify({
+        arabic: 'أبشر! شاي كرك جاهز.',
+        translation: 'Right away! Karak tea is ready.',
+        teaching: [{ type: 'encourage', content: 'Nice order!' }],
+        nextPrompts: ['كم الحساب؟'],
+        completedStepIndices: [0, 1, 99, -1],
+      })
+    );
+
+    const agent = new ArabicAIAgent(baseConfig, {
+      userLevel: 'beginner',
+      dialect: 'omani',
+      missionId: 'muscat-cafe',
+      missionPersona: 'You are Noura, a barista in Muscat.',
+      missionSteps: ['Greet warmly', 'Order karak', 'Ask bill'],
+      missionCompletedSteps: [0],
+      previousExchanges: [],
+    });
+
+    const res = await agent.processUserInput('بغيت شاي كرك');
+    expect(res.completedStepIndices).toEqual([0, 1]);
+  });
 });

@@ -52,6 +52,10 @@ export interface ConversationContext {
   previousExchanges: ConversationExchange[];
   userGoals?: string[];
   culturalContext?: string;
+  missionId?: string;
+  missionPersona?: string;
+  missionSteps?: string[];
+  missionCompletedSteps?: number[];
 }
 
 export interface ConversationExchange {
@@ -121,6 +125,7 @@ export interface AgentResponse {
   chunks?: ArabicChunk[];
   hint?: ReplyHint;
   understood?: boolean;
+  completedStepIndices?: number[];
   teaching: TeachingAction[];
   nextPrompts?: string[];
   suggestedTopics?: string[];

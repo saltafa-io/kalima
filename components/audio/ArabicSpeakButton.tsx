@@ -7,6 +7,7 @@ interface ArabicSpeakButtonProps {
   text: string;
   audioUrl?: string | null;
   presetId?: string | null;
+  voice?: string | null;
   lang?: string;
   label?: string;
   className?: string;
@@ -32,13 +33,14 @@ export default function ArabicSpeakButton({
   text,
   audioUrl = null,
   presetId = null,
+  voice = null,
   lang = 'ar-AE',
   label = 'Listen',
   className = '',
   disableServerFallback = false,
   showSlowToggle = false,
 }: ArabicSpeakButtonProps) {
-  const currentKey = `${audioUrl || ''}::${presetId || ''}::${text}`;
+  const currentKey = `${audioUrl || ''}::${presetId || ''}::${voice || ''}::${text}`;
   const [playbackState, setPlaybackState] = useState<{
     key: string;
     status: 'idle' | 'loading' | 'playing';
@@ -232,18 +234,19 @@ export default function ArabicSpeakButton({
     let primaryUrl: string | null = null;
     let secondaryUrl: string | null = null;
 
+    const voiceQuery = voice ? `&voice=${encodeURIComponent(voice)}` : '';
     if (!isMockMode) {
       if (audioUrl) {
         primaryUrl = audioUrl;
         if (presetId) {
           secondaryUrl = `/api/tts/preset?id=${encodeURIComponent(presetId)}`;
         } else if (!disableServerFallback && trimmed) {
-          secondaryUrl = `/api/tts?text=${encodeURIComponent(trimmed)}&lang=${encodeURIComponent(lang)}`;
+          secondaryUrl = `/api/tts?text=${encodeURIComponent(trimmed)}&lang=${encodeURIComponent(lang)}${voiceQuery}`;
         }
       } else if (presetId) {
         primaryUrl = `/api/tts/preset?id=${encodeURIComponent(presetId)}`;
       } else if (!disableServerFallback && trimmed) {
-        primaryUrl = `/api/tts?text=${encodeURIComponent(trimmed)}&lang=${encodeURIComponent(lang)}`;
+        primaryUrl = `/api/tts?text=${encodeURIComponent(trimmed)}&lang=${encodeURIComponent(lang)}${voiceQuery}`;
       }
     }
 

@@ -207,6 +207,7 @@ function createInitialState() {
     conversation_sessions: [],
     conversation_turns: [],
     daily_usage_quotas: [],
+    user_mission_progress: [],
     beta_waitlist: [],
     revokedTokens: new Set(),
   };
@@ -655,6 +656,7 @@ export function createMockSupabaseServer() {
           if (table === 'conversation_sessions') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'conversation_turns') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'daily_usage_quotas') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'user_mission_progress') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_lesson_progress') {
             const ownedEnrollments = new Set(
               state.user_enrollments.filter((e) => e.user_id === auth.persona.id).map((e) => e.id)

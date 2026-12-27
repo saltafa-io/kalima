@@ -12,6 +12,7 @@ import {
   loadLessonConversation,
   saveConversationTurn,
 } from '@/lib/services/conversationService';
+import { getMissionById } from '@/lib/content/missions';
 import {
   buildDefaultProfile,
   getProfile,
@@ -77,6 +78,8 @@ export async function POST(request: NextRequest) {
     const enrollmentIdRaw = formData.get('enrollmentId');
     const lessonIdRaw = formData.get('lessonId');
     const itemIdRaw = formData.get('itemId');
+    const missionIdRaw = formData.get('missionId');
+    const missionCompletedRaw = formData.get('missionCompletedSteps');
     const expectedText = formData.get('expectedText');
     const rawHistory = formData.get('history');
 
@@ -106,6 +109,25 @@ export async function POST(request: NextRequest) {
       typeof lessonIdRaw === 'string' && isUuid(lessonIdRaw) ? lessonIdRaw.trim() : undefined;
     const validItemId =
       typeof itemIdRaw === 'string' && isUuid(itemIdRaw) ? itemIdRaw.trim() : undefined;
+    const verifiedMission =
+      typeof missionIdRaw === 'string' ? getMissionById(missionIdRaw) : null;
+    let initialMissionCompletedSteps: number[] = [];
+    if (verifiedMission && typeof missionCompletedRaw === 'string' && missionCompletedRaw.trim()) {
+      try {
+        const parsedSteps = JSON.parse(missionCompletedRaw) as unknown;
+        if (Array.isArray(parsedSteps)) {
+          initialMissionCompletedSteps = parsedSteps.filter(
+            (n): n is number =>
+              typeof n === 'number' &&
+              Number.isInteger(n) &&
+              n >= 0 &&
+              n < verifiedMission.steps.length
+          );
+        }
+      } catch {
+        initialMissionCompletedSteps = [];
+      }
+    }
     const validEnrollmentId =
       typeof enrollmentIdRaw === 'string' && isUuid(enrollmentIdRaw)
         ? enrollmentIdRaw.trim()
@@ -217,13 +239,15 @@ export async function POST(request: NextRequest) {
       userProfile = profileResult.profile;
     }
 
-    const effectiveDialect = resolvePracticeDialect({
-      itemDialect: verifiedItemDialect,
-      curriculumDialectScope,
-      profileDialect: userProfile.dialect,
-    });
+    const effectiveDialect = verifiedMission
+      ? verifiedMission.dialect
+      : resolvePracticeDialect({
+          itemDialect: verifiedItemDialect,
+          curriculumDialectScope,
+          profileDialect: userProfile.dialect,
+        });
 
-    const previousExchanges = verifiedLesson
+    const previousExchanges = verifiedLesson && !verifiedMission
       ? buildExchangesFromPersistedTurns(persistedTurns, verifiedItemId ?? null, 5)
       : parseConversationHistory(rawHistory);
 
@@ -247,9 +271,13 @@ export async function POST(request: NextRequest) {
       gccCountry: userProfile.gccCountry,
       userGoals: userProfile.goals,
       enrollmentId: verifiedEnrollmentId,
-      lessonId: verifiedLesson?.id,
-      lessonTopic,
-      focusArea,
+      lessonId: verifiedMission ? undefined : verifiedLesson?.id,
+      lessonTopic: verifiedMission ? verifiedMission.title : lessonTopic,
+      focusArea: verifiedMission ? verifiedMission.setting : focusArea,
+      missionId: verifiedMission?.id,
+      missionPersona: verifiedMission?.personaPrompt,
+      missionSteps: verifiedMission?.steps.map((s) => s.label),
+      missionCompletedSteps: verifiedMission ? initialMissionCompletedSteps : undefined,
       previousExchanges,
     };
 
@@ -268,8 +296,8 @@ export async function POST(request: NextRequest) {
       agentResponse.quota = quotaStatus;
     }
 
-    // 6. Persist verified DB lesson turns
-    if (verifiedLesson?.id) {
+    // 6. Persist verified DB lesson turns (roleplay missions stay stateless until completion)
+    if (verifiedLesson?.id && !verifiedMission) {
       const storedUserText =
         userInput.trim() || agentResponse.transcribedText || '(Voice recording)';
       await saveConversationTurn(supabase, {

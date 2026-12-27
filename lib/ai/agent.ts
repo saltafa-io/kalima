@@ -22,6 +22,7 @@ import {
 } from '../analysis/pronunciation';
 import { getNextLesson } from '../services/curriculumService';
 import { getDialectMeta } from '../services/profileService';
+import { evaluateMissionStepsMock } from '../content/missions';
 
 interface ParsedLLMResponse {
   arabic: string;
@@ -30,8 +31,20 @@ interface ParsedLLMResponse {
   translation?: string;
   chunks?: ArabicChunk[];
   hint?: ReplyHint;
+  completedStepIndices?: number[];
   teaching: TeachingAction[];
   nextPrompts: string[];
+}
+
+function sanitizeCompletedSteps(raw: unknown, maxSteps: number): number[] {
+  if (!Array.isArray(raw) || maxSteps <= 0) return [];
+  const valid = new Set<number>();
+  for (const entry of raw) {
+    if (typeof entry === 'number' && Number.isInteger(entry) && entry >= 0 && entry < maxSteps) {
+      valid.add(entry);
+    }
+  }
+  return Array.from(valid).sort((a, b) => a - b);
 }
 
 function sanitizeChunks(raw: unknown): ArabicChunk[] | undefined {
@@ -100,7 +113,18 @@ export class ArabicAIAgent {
 
   private async getSystemPrompt(): Promise<string> {
     const { role, teachingStyle, traits } = this.config.personality;
-    const { userLevel, dialect, track, gccCountry, userGoals, lessonTopic, focusArea } = this.context;
+    const {
+      userLevel,
+      dialect,
+      track,
+      gccCountry,
+      userGoals,
+      lessonTopic,
+      focusArea,
+      missionPersona,
+      missionSteps,
+      missionCompletedSteps,
+    } = this.context;
     const dialectMeta = getDialectMeta(dialect);
     const goalsLine =
       userGoals && userGoals.length > 0
@@ -111,6 +135,12 @@ export class ArabicAIAgent {
           track === 'visitor' ? 'Short-term GCC visitor / traveler' : 'GCC expat / resident & workplace speaker'
         }${gccCountry && gccCountry !== 'OTHER' ? ` based in ${gccCountry}` : ''}.`
       : '';
+    const missionBlock =
+      missionSteps && missionSteps.length > 0
+        ? `\nROLEPLAY MISSION PERSONA:\n${missionPersona || ''}\nTrack the learner's 3-step mission checklist (0-based indices):\n${missionSteps
+            .map((label, idx) => `${idx}: ${label}${missionCompletedSteps?.includes(idx) ? ' [already done]' : ''}`)
+            .join('\n')}\nReturn "completedStepIndices" listing ALL indices (including previously completed ones) satisfied so far. Mark a step complete as soon as the learner's intent communicates it, even if imperfect.\n`
+        : '';
 
     return `You are a friendly Arabic local acting as a ${role} with a ${teachingStyle} style.
 Your traits: ${traits.join(', ')}.
@@ -119,7 +149,7 @@ Target Arabic variety: ${dialectMeta.label}.
 ${learnerContext}
 ${goalsLine}
 The current lesson is "${lessonTopic || 'General Conversation'}".
-The learning objective for this lesson is: "${focusArea || 'Communicate naturally'}".
+The learning objective for this lesson is: "${focusArea || 'Communicate naturally'}".${missionBlock}
 
 Priority: Help the learner UNDERSTAND spoken Arabic and SPEAK back quickly — communication matters more than perfect spelling or accent.
 
@@ -143,7 +173,9 @@ Respond in this JSON structure:
     "type": "explain|correct|encourage|challenge|suggest",
     "content": "One brief practical comprehension or cultural tip"
   }],
-  "nextPrompts": ["Natural replies the learner can try next"]
+  "nextPrompts": ["Natural replies the learner can try next"]${
+    missionSteps && missionSteps.length > 0 ? ',\n  "completedStepIndices": [0]' : ''
+  }
 }`;
   }
 
@@ -203,6 +235,9 @@ Respond in this JSON structure:
         translation: parsed.translation,
         chunks: sanitizeChunks(parsed.chunks),
         hint: sanitizeHint(parsed.hint),
+        completedStepIndices: this.context.missionSteps?.length
+          ? sanitizeCompletedSteps(parsed.completedStepIndices, this.context.missionSteps.length)
+          : undefined,
         teaching: Array.isArray(parsed.teaching) ? parsed.teaching : [],
         nextPrompts: Array.isArray(parsed.nextPrompts) ? parsed.nextPrompts : [],
       },
@@ -250,6 +285,24 @@ Respond in this JSON structure:
       );
       const llmJson = llmResponse.parsed;
 
+      let completedStepIndices: number[] | undefined;
+      if (this.context.missionId && this.context.missionSteps?.length) {
+        const merged = new Set<number>([
+          ...(this.context.missionCompletedSteps || []),
+          ...(llmJson.completedStepIndices || []),
+        ]);
+        const priorTexts = this.context.previousExchanges.map((ex) => ex.userInput.text);
+        for (const idx of evaluateMissionStepsMock(this.context.missionId, [
+          ...priorTexts,
+          effectiveInput,
+        ])) {
+          merged.add(idx);
+        }
+        completedStepIndices = Array.from(merged)
+          .filter((i) => i >= 0 && i < this.context.missionSteps!.length)
+          .sort((a, b) => a - b);
+      }
+
       this.context.previousExchanges.push({
         userInput: {
           text: effectiveInput,
@@ -274,6 +327,7 @@ Respond in this JSON structure:
         chunks: llmJson.chunks,
         hint: llmJson.hint,
         understood,
+        completedStepIndices,
         teaching: llmJson.teaching,
         nextPrompts: llmJson.nextPrompts,
         suggestedTopics: this.generateTopicSuggestions(),

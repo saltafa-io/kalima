@@ -4,6 +4,7 @@ import {
   buildWavFromPcm16,
   generateResponse,
   hasLiveAIProvider,
+  normalizeArabicVoice,
   normalizeWavBuffer,
   resolveLLMProvider,
   resolveSTTProvider,
@@ -288,6 +289,50 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     const dataOffset = 12 + 24 + list.length;
     expect(repaired.toString('ascii', dataOffset, dataOffset + 4)).toBe('data');
     expect(repaired.readUInt32LE(dataOffset + 4)).toBe(pcm.length);
+  });
+
+  it('validates multi-voice allow-list and forwards selected voice to Groq Orpheus and Gemini fallback', async () => {
+    expect(normalizeArabicVoice('NOURA')).toBe('noura');
+    expect(normalizeArabicVoice('arbitrary-voice')).toBe('fahad');
+
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const pcm = Buffer.from([1, 2, 3, 4]);
+
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: async () => 'fallback',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/l16; rate=24000; channels=1',
+                      data: pcm.toString('base64'),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    await synthesizeArabicSpeech('مَرْحَبًا', 'noura');
+    const groqBody = JSON.parse(String((mockFetch.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(groqBody.voice).toBe('noura');
+    const gemBody = JSON.parse(String((mockFetch.mock.calls[1] as [string, RequestInit])[1].body));
+    expect(gemBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Aoede');
   });
 
   it('builds a valid RIFF WAV header from PCM16 audio and falls over from Groq Orpheus to Gemini TTS', async () => {

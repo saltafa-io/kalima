@@ -14,6 +14,30 @@ export { isMockAIMode };
 export type LLMProviderName = 'mock' | 'gemini' | 'openai';
 export type STTProviderName = 'mock' | 'groq' | 'openai';
 export type TTSProviderName = 'mock' | 'groq' | 'gemini' | 'openai';
+export type ArabicVoiceId = 'fahad' | 'sultan' | 'abdullah' | 'noura' | 'lulwa' | 'aisha';
+
+const VALID_GROQ_VOICES = new Set<ArabicVoiceId>([
+  'fahad',
+  'sultan',
+  'abdullah',
+  'noura',
+  'lulwa',
+  'aisha',
+]);
+
+const GEMINI_VOICE_FALLBACK_MAP: Record<ArabicVoiceId, string> = {
+  fahad: 'Orus',
+  sultan: 'Charon',
+  abdullah: 'Fenrir',
+  noura: 'Aoede',
+  lulwa: 'Kore',
+  aisha: 'Leda',
+};
+
+export function normalizeArabicVoice(raw?: string | null): ArabicVoiceId {
+  const key = (raw || '').trim().toLowerCase() as ArabicVoiceId;
+  return VALID_GROQ_VOICES.has(key) ? key : 'fahad';
+}
 
 const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 const FALLBACK_GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite'];
@@ -203,6 +227,13 @@ const TUTOR_RESPONSE_SCHEMA = {
         type: 'STRING',
       },
     },
+    completedStepIndices: {
+      type: 'ARRAY',
+      description: 'Optional 0-based mission step indices accomplished so far when roleplay mission steps are given.',
+      items: {
+        type: 'INTEGER',
+      },
+    },
   },
   required: [
     'arabic',
@@ -223,6 +254,7 @@ const TUTOR_RESPONSE_SCHEMA = {
     'hint',
     'teaching',
     'nextPrompts',
+    'completedStepIndices',
   ],
 };
 
@@ -588,13 +620,16 @@ export function buildWavFromPcm16(
   return Buffer.concat([header, pcmBuffer]);
 }
 
-async function synthesizeWithGroqOrpheus(text: string): Promise<{ buffer: Buffer; contentType: string }> {
+async function synthesizeWithGroqOrpheus(
+  text: string,
+  voiceOverride?: ArabicVoiceId
+): Promise<{ buffer: Buffer; contentType: string }> {
   const apiKey = process.env.GROQ_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('GROQ_API_KEY is not configured');
   }
 
-  const voice = process.env.GROQ_TTS_VOICE?.trim() || 'fahad';
+  const voice = voiceOverride || normalizeArabicVoice(process.env.GROQ_TTS_VOICE);
   const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
     method: 'POST',
     headers: {
@@ -639,13 +674,16 @@ function dedupeModels(primary: string | undefined, fallbacks: string[]): string[
   return list;
 }
 
-async function synthesizeWithGeminiTts(text: string): Promise<{ buffer: Buffer; contentType: string }> {
+async function synthesizeWithGeminiTts(
+  text: string,
+  voiceOverride?: string
+): Promise<{ buffer: Buffer; contentType: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is not configured');
   }
 
-  const voiceName = process.env.GEMINI_TTS_VOICE?.trim() || 'Orus';
+  const voiceName = voiceOverride || process.env.GEMINI_TTS_VOICE?.trim() || 'Orus';
   const models = dedupeModels(process.env.GEMINI_TTS_MODEL || DEFAULT_GEMINI_TTS_MODEL, FALLBACK_GEMINI_TTS_MODELS);
   let lastError = 'Gemini TTS unavailable.';
 
@@ -725,7 +763,8 @@ async function synthesizeWithGeminiTts(text: string): Promise<{ buffer: Buffer; 
  * 3) Optional OpenAI TTS fallback when configured
  */
 export async function synthesizeArabicSpeech(
-  text: string
+  text: string,
+  requestedVoice?: string | null
 ): Promise<{ buffer: Buffer; contentType: string }> {
   if (isMockAIMode()) {
     throw new Error('Speech synthesis is disabled in mock AI mode');
@@ -736,11 +775,13 @@ export async function synthesizeArabicSpeech(
     throw new Error('Text is required for speech synthesis');
   }
 
+  const voiceId = normalizeArabicVoice(requestedVoice || process.env.GROQ_TTS_VOICE);
+  const geminiFallbackVoice = GEMINI_VOICE_FALLBACK_MAP[voiceId];
   const errors: string[] = [];
 
   if (hasKey(process.env.GROQ_API_KEY) && process.env.AI_TTS_PROVIDER !== 'gemini') {
     try {
-      return await synthesizeWithGroqOrpheus(trimmed);
+      return await synthesizeWithGroqOrpheus(trimmed, voiceId);
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }
@@ -748,7 +789,7 @@ export async function synthesizeArabicSpeech(
 
   if (hasKey(process.env.GEMINI_API_KEY) && process.env.AI_TTS_PROVIDER !== 'openai') {
     try {
-      return await synthesizeWithGeminiTts(trimmed);
+      return await synthesizeWithGeminiTts(trimmed, geminiFallbackVoice);
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }

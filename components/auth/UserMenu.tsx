@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   BookOpen,
   Headphones,
+  MessageCircle,
   Mic,
   ChevronDown,
   ArrowLeft,
@@ -113,6 +114,7 @@ export default function UserMenu() {
         { href: '/dashboard', label: 'Dashboard' },
         { href: '/curricula', label: 'Curricula' },
         { href: '/listen', label: 'Listen' },
+        { href: '/practice', label: 'Practice' },
         { href: '/demo', label: 'Demo' },
       ]
     : [
@@ -233,6 +235,14 @@ export default function UserMenu() {
                         Listening Quiz
                       </Link>
                       <Link
+                        href="/practice"
+                        className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        <MessageCircle className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                        Build &amp; Roleplay
+                      </Link>
+                      <Link
                         href="/demo"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
                         onClick={() => setIsOpen(false)}
@@ -276,7 +286,7 @@ export default function UserMenu() {
               { href: '/dashboard', label: 'Today', Icon: LayoutDashboard },
               { href: '/curricula', label: 'Tracks', Icon: BookOpen },
               { href: '/listen', label: 'Listen', Icon: Headphones },
-              { href: '/demo', label: 'Sandbox', Icon: Mic },
+              { href: '/practice', label: 'Practice', Icon: MessageCircle },
               { href: '/settings', label: 'Profile', Icon: Settings },
             ].map(({ href, label, Icon }) => {
               const isActive =

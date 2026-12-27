@@ -20,9 +20,10 @@ kalima/
 │       ├── 20261208002000_harden_grants_auth_errors_and_drop_pg_graphql.sql
 │       ├── 20261208013000_create_beta_waitlist.sql
 │       ├── 20261209180000_add_conversation_history_and_quotas.sql
-│       └── 20261210000000_add_omani_gcc_tracks_and_audio.sql
+│       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
+│       └── 20261228020000_create_user_mission_progress.sql
 ├── scripts/
-│   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio + showcase presets (Gemini/Groq TTS + Whisper check).
+│   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
@@ -33,6 +34,7 @@ kalima/
 │   ├── onboarding-and-settings.spec.ts # First-time GCC/Omani onboarding, skip flow, dialect/timezone/goals.
 │   ├── curricula-and-learn.spec.ts # Curriculum filter/enroll, Understood!/Details, chunks, tap-to-peek English, hints & completion.
 │   ├── listen-quiz.spec.ts         # Authenticated /listen 10-clip ear-training quiz, mobile 5th tab & overflow check.
+│   ├── practice.spec.ts            # Sentence Builder Gulf/Omani swap, /practice roleplay mission & DB persistence.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -55,12 +57,17 @@ kalima/
 │   ├── listen/
 │   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip audio comprehension quiz backed by pre-cached CDN clips.
 │   │   └── page.tsx                # Authenticated Server Component loading the active listening quiz pool.
+│   ├── practice/
+│   │   ├── PracticeClient.tsx      # Segmented hub combining Sentence Builder & Roleplay Missions.
+│   │   └── page.tsx                # Authenticated Server Component loading mission progress & quota.
 │   ├── settings/
 │   │   ├── SettingsClient.tsx      # Onboarding & profile preferences form (name, level, dialect, goals).
 │   │   └── page.tsx                # Authenticated Server Component loading profile state.
 │   ├── api/
 │   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions.
 │   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads.
+│   │   ├── missions/
+│   │   │   └── complete/route.ts   # Persists completed 3-step roleplay missions in user_mission_progress.
 │   │   ├── progress/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
 │   │   ├── tts/
@@ -81,6 +88,9 @@ kalima/
 │   ├── conversation/
 │   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, chunks, tap-to-peek English).
 │   ├── feedback/PronunciationFeedback.tsx # Calm Understood! status pill with collapsible Details score panel.
+│   ├── practice/
+│   │   ├── MissionClient.tsx       # 5 multi-voice 3-step GCC roleplay missions with live checklist & DB saves.
+│   │   └── SentenceBuilder.tsx     # 6-frame Lego-block builder with live Gulf↔Omani swap & mission handoff.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
@@ -96,6 +106,11 @@ kalima/
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
+│   ├── content/
+│   │   ├── missions.ts             # 5 trusted server-side GCC/Omani 3-step roleplay missions & opener URL helper.
+│   │   ├── missions.test.ts        # Unit tests for mission catalog & mock step completion heuristic.
+│   │   ├── sentenceFrames.ts       # 6 reusable Gulf/Omani Lego-block sentence frames & builder helper.
+│   │   └── sentenceFrames.test.ts  # Unit tests for sentence frame swaps & chunk output.
 │   ├── services/
 │   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
@@ -103,6 +118,7 @@ kalima/
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
 │   │   ├── listeningQuiz.ts        # Pure track filtering & 10-round distractor-aware listening quiz builder.
 │   │   ├── listeningQuiz.test.ts   # Unit tests for listeningQuiz round generation & filtering.
+│   │   ├── missionProgressService.ts # Read/write helpers for Supabase user_mission_progress.
 │   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.
 │   │   ├── profileService.test.ts  # Unit tests for profileService & dialect helpers.
 │   │   ├── progressService.ts      # Score/attempt accumulation and enrollment completion logic.

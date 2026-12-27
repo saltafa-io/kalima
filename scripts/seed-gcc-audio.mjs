@@ -58,6 +58,8 @@ function parseArgs(argv) {
     voice: null,
     includePresets: false,
     presetsOnly: false,
+    includeMissions: false,
+    missionsOnly: false,
     overwrite: false,
     verifyWhisper: false,
     includeInactive: false,
@@ -74,6 +76,11 @@ function parseArgs(argv) {
     } else if (token === '--presets-only') {
       args.presetsOnly = true;
       args.includePresets = true;
+    } else if (token === '--include-missions') {
+      args.includeMissions = true;
+    } else if (token === '--missions-only') {
+      args.missionsOnly = true;
+      args.includeMissions = true;
     } else if (token === '--overwrite') {
       args.overwrite = true;
     } else if (token === '--verify-whisper') {
@@ -543,6 +550,17 @@ async function loadShowcasePresets() {
   return [...mod.LANDING_SHOWCASE_PRESETS, ...mod.DEMO_SHOWCASE_PRESETS];
 }
 
+async function loadMissionOpeners() {
+  const mod = await import('../lib/content/missions.ts');
+  return mod.ROLEPLAY_MISSIONS.map((m) => ({
+    id: m.id,
+    title: m.title,
+    voice: m.voice,
+    arabic: m.opener.arabic,
+    arabicVocalized: m.opener.arabicVocalized,
+  }));
+}
+
 async function main() {
   await loadDotEnvIfNeeded(path.resolve(process.cwd(), '.env.local'));
   const args = parseArgs(process.argv.slice(2));
@@ -596,8 +614,9 @@ async function main() {
   const failed = [];
   let uploadedItems = 0;
   let uploadedPresets = 0;
+  let uploadedMissions = 0;
 
-  if (!args.presetsOnly) {
+  if (!args.presetsOnly && !args.missionsOnly) {
     let query = supabase
       .from('lesson_items')
       .select(
@@ -814,7 +833,89 @@ async function main() {
     }
   }
 
-  console.log(`Done. Uploaded ${uploadedItems} lesson item(s) and ${uploadedPresets} preset(s).`);
+  if (args.includeMissions) {
+    const missions = await loadMissionOpeners();
+    console.log(`Processing ${missions.length} mission openers (overwrite=${args.overwrite}, dryRun=${args.dryRun}).`);
+
+    let existingNames = new Set();
+    if (!args.overwrite && !args.dryRun) {
+      const { data: listed } = await supabase.storage.from('lesson-audio').list('missions', { limit: 100 });
+      existingNames = new Set((listed || []).map((f) => f.name));
+    }
+
+    for (const mission of missions) {
+      const phrase = mission.arabicVocalized || mission.arabic;
+      if (args.dryRun) {
+        console.log(`[dry-run] Mission ${mission.id} (voice=${mission.voice}): ${phrase}`);
+        continue;
+      }
+
+      if (!args.overwrite && existingNames.has(`${mission.id}.wav`)) {
+        console.log(`Skipping mission ${mission.id}: already exists in lesson-audio/missions/.`);
+        continue;
+      }
+
+      let audioPayload = null;
+      let check = null;
+      try {
+        const missionArgs = { ...args, provider: 'groq', voice: mission.voice };
+        const result = await synthesizeWithFallbackAndVerify({
+          vocalizedText: phrase,
+          plainText: mission.arabic,
+          args: missionArgs,
+          geminiKey,
+          groqKey,
+          geminiModels,
+        });
+        audioPayload = result.audioPayload;
+        check = result.check;
+      } catch (synthErr) {
+        console.error(`Mission synthesis failed for ${mission.id}: ${synthErr.message}`);
+        failed.push({ kind: 'mission', id: mission.id, label: mission.title, error: synthErr.message });
+        continue;
+      }
+
+      if (audioPayload.ext === 'wav' && audioPayload.metrics && !audioPayload.metrics.valid) {
+        console.error(
+          `Invalid/silent WAV generated for mission ${mission.id}: duration=${audioPayload.metrics.durationSec.toFixed(2)}s rms=${audioPayload.metrics.rms.toFixed(4)}`
+        );
+        failed.push({ kind: 'mission', id: mission.id, label: mission.title, error: 'Invalid/silent WAV' });
+        continue;
+      }
+
+      let whisperNote = '';
+      if (check) {
+        whisperNote = ` | stt=${(check.score * 100).toFixed(0)}% "${check.transcript}"`;
+        if (check.ok && check.score < 0.7) {
+          flagged.push({ kind: 'mission', id: mission.id, label: mission.title, expected: mission.arabic, got: check.transcript, score: check.score });
+        }
+      }
+
+      const storagePath = `missions/${mission.id}.${audioPayload.ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from('lesson-audio')
+        .upload(storagePath, audioPayload.buffer, {
+          contentType: audioPayload.contentType,
+          cacheControl: CACHE_CONTROL_ONE_YEAR,
+          upsert: true,
+        });
+
+      if (uploadErr) {
+        console.error(`Mission upload failed for ${mission.id}:`, uploadErr.message);
+        continue;
+      }
+
+      uploadedMissions += 1;
+      const dur = audioPayload.metrics ? `${audioPayload.metrics.durationSec.toFixed(2)}s` : '?';
+      console.log(
+        `[mission ${uploadedMissions}/${missions.length}] ${mission.id} (voice=${mission.voice}) -> ${storagePath} (${dur}, ${audioPayload.buffer.length}B, ${audioPayload.provider})${whisperNote}`
+      );
+
+      if (args.delayMs > 0) await sleep(args.delayMs);
+    }
+  }
+
+  console.log(`Done. Uploaded ${uploadedItems} lesson item(s), ${uploadedPresets} preset(s), and ${uploadedMissions} mission opener(s).`);
   if (flagged.length > 0) {
     console.log('\nFlagged clips for review (Whisper similarity < 70%):');
     for (const f of flagged) {

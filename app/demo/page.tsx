@@ -308,9 +308,9 @@ export default function DemoPage() {
           </div>
         )}
 
-        {/* Conversation History */}
+        {/* Conversation History (natural full-page scroll) */}
         {history.length > 0 && (
-          <div className="space-y-4 max-h-96 overflow-y-auto pr-1 pt-2 border-t border-[var(--border-default)]">
+          <div className="space-y-4 pt-3 border-t border-[var(--border-default)]">
             {history.map((turn, idx) => (
               <div key={idx} className="space-y-2">
                 <div className="flex justify-end">
