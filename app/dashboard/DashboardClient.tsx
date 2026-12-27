@@ -153,7 +153,7 @@ export default function DashboardClient({
               </span>
               <Link
                 href="/settings"
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-medium bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
               >
                 <Settings className="w-3 h-3" aria-hidden="true" />
                 {countryMeta.label}
@@ -172,9 +172,9 @@ export default function DashboardClient({
           <button
             type="button"
             onClick={() => router.push('/curricula')}
-            className="inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold py-3 px-5 rounded-full transition-colors min-h-[44px] shrink-0 touch-manipulation"
+            className="inline-flex items-center justify-center gap-2 bg-[var(--bg-subtle)] hover:border-[var(--border-strong)] border border-[var(--border-default)] text-[var(--ink-primary)] font-semibold py-2.5 px-4 rounded-full transition-colors min-h-[42px] text-sm shrink-0 touch-manipulation"
           >
-            <PlusCircle className="w-5 h-5" aria-hidden="true" />
+            <PlusCircle className="w-4 h-4" aria-hidden="true" />
             <span>Browse New Curricula</span>
           </button>
         </section>

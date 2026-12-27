@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { Curriculum } from '@/types/curriculum';
 import type { User } from '@supabase/supabase-js';
-import { TrendingUp, Search, PlayCircle, Headphones, ArrowRight } from 'lucide-react';
+import { TrendingUp, Search, PlayCircle, Headphones, ArrowRight, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CurriculaClientProps {
   initialCurricula: Curriculum[];
@@ -52,7 +52,13 @@ export default function CurriculaClient({
   const [focusFilter, setFocusFilter] = useState<FocusFilter>('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
+
+  const extraActiveFilterCount =
+    (levelFilter !== 'all' ? 1 : 0) +
+    (searchTerm.trim() ? 1 : 0) +
+    (sortBy !== 'recommended' ? 1 : 0);
 
   const handleEnroll = async (curriculum: Curriculum) => {
     setEnrolling(curriculum.id);
@@ -162,7 +168,7 @@ export default function CurriculaClient({
         <div className="pt-1.5">
           <Link
             href="/listen"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:bg-[var(--bg-subtle)] transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-full text-sm font-semibold bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:bg-[var(--bg-subtle)] transition-colors"
           >
             <Headphones className="w-4 h-4" aria-hidden="true" />
             <span>Try the 10-Clip Listening Quiz</span>
@@ -171,74 +177,98 @@ export default function CurriculaClient({
         </div>
       </div>
 
-      {/* Filters & Search */}
-      <div className="surface-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-[var(--ink-muted)] mr-1">
-            Focus:
-          </span>
-          {FOCUS_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              onClick={() => setFocusFilter(filter.value)}
-              className={`px-3.5 py-2 min-h-[38px] text-sm font-semibold rounded-full border transition-colors touch-manipulation ${
-                focusFilter === filter.value
-                  ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
-                  : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-[var(--ink-muted)] mr-1">
-            Level:
-          </span>
-          {['all', 'beginner', 'intermediate', 'advanced'].map((level) => (
-            <button
-              key={level}
-              type="button"
-              onClick={() => setLevelFilter(level)}
-              className={`px-3.5 py-2 min-h-[38px] text-sm font-semibold rounded-full border transition-colors touch-manipulation ${
-                levelFilter === level
-                  ? 'bg-[var(--accent-secondary)] text-white border-[var(--accent-secondary)]'
-                  : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {level.charAt(0).toUpperCase() + level.slice(1)}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3 pt-1">
-          <div className="relative flex-1 min-w-0">
-            <Search
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--ink-muted)]"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              aria-label="Search tracks"
-              placeholder="Search by name or description..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full py-3 pl-11 pr-4 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base text-[var(--ink-primary)]"
-            />
+      {/* Compact Focus Strip + Collapsible Filters */}
+      <div className="surface-card rounded-3xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+            {FOCUS_FILTERS.map((filter) => (
+              <button
+                key={filter.value}
+                type="button"
+                onClick={() => setFocusFilter(filter.value)}
+                className={`px-3.5 py-2 min-h-[40px] text-sm font-semibold rounded-full border transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
+                  focusFilter === filter.value
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {filter.label}
+              </button>
+            ))}
           </div>
-          <select
-            aria-label="Sort curricula"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'recommended' | 'name' | 'level')}
-            className="w-full sm:w-auto px-4 py-3 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base font-medium text-[var(--ink-primary)]"
+
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((prev) => !prev)}
+            aria-expanded={filtersOpen}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-sm font-semibold rounded-full border transition-colors shrink-0 touch-manipulation ${
+              filtersOpen || extraActiveFilterCount > 0
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-border)]'
+                : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+            }`}
           >
-            <option value="recommended">Sort by Recommended</option>
-            <option value="name">Sort by Name</option>
-            <option value="level">Sort by Level</option>
-          </select>
+            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            <span>
+              Filters{extraActiveFilterCount > 0 ? ` (${extraActiveFilterCount})` : ''}
+            </span>
+            {filtersOpen ? (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
         </div>
+
+        {filtersOpen && (
+          <div className="space-y-3 pt-3 border-t border-[var(--border-default)]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--ink-muted)] mr-1">
+                Level:
+              </span>
+              {['all', 'beginner', 'intermediate', 'advanced'].map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setLevelFilter(level)}
+                  className={`px-3.5 py-2 min-h-[40px] text-sm font-semibold rounded-full border transition-colors touch-manipulation ${
+                    levelFilter === level
+                      ? 'bg-[var(--accent-secondary)] text-white border-[var(--accent-secondary)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {level.charAt(0).toUpperCase() + level.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  aria-label="Search tracks"
+                  placeholder="Search by name or description..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full py-3 pl-11 pr-4 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base text-[var(--ink-primary)]"
+                />
+              </div>
+              <select
+                aria-label="Sort curricula"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'recommended' | 'name' | 'level')}
+                className="w-full sm:w-auto px-4 py-3 bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-base font-medium text-[var(--ink-primary)]"
+              >
+                <option value="recommended">Sort by Recommended</option>
+                <option value="name">Sort by Name</option>
+                <option value="level">Sort by Level</option>
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Cards */}

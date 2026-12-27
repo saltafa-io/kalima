@@ -43,6 +43,7 @@ kalima/
 │   ├── practice.spec.ts            # Sentence Builder Gulf/Omani swap, /practice roleplay mission & DB persistence.
 │   ├── phase-c.spec.ts             # PWA manifest/SW/icons, POST /api/demo 400, 390px Build tab, and Today's Queue review flow.
 │   ├── phase-d-ux.spec.ts          # 3-Min Warmup flow, manifest shortcuts, persistent Harakat pref, opener English & chunk pills.
+│   ├── wave-1-ux.spec.ts           # /listen hydration check, branded 404, /curricula collapsible Filters, /demo reply scroll.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -59,6 +60,9 @@ kalima/
 │   │   ├── DashboardClient.tsx     # Client component for dashboard UI.
 │   │   └── page.tsx                # Server component for fetching dashboard data & stats.
 │   ├── demo/page.tsx               # Unauthenticated interactive demo calling /api/demo.
+│   ├── error.tsx                   # Branded theme-aware route error boundary with Try Again recovery.
+│   ├── global-error.tsx            # Standalone root fatal error fallback matching offline.html styling.
+│   ├── not-found.tsx               # Branded theme-aware 404 page linking back to /dashboard and /.
 │   ├── learn/
 │   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.

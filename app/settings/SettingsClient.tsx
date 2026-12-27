@@ -212,7 +212,7 @@ export default function SettingsClient({
               type="button"
               onClick={handleSkipOnboarding}
               disabled={saving || skipping}
-              className="text-sm font-semibold text-[var(--accent-primary)] underline shrink-0 disabled:opacity-50 self-start sm:self-center"
+              className="inline-flex items-center min-h-[40px] px-2 text-sm font-semibold text-[var(--accent-primary)] underline shrink-0 disabled:opacity-50 self-start sm:self-center"
             >
               {skipping ? 'Skipping…' : 'Skip for now'}
             </button>
@@ -232,7 +232,7 @@ export default function SettingsClient({
             {!isOnboarding && (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center text-sm font-semibold text-[var(--accent-primary)] hover:underline"
+                className="inline-flex items-center min-h-[40px] text-sm font-semibold text-[var(--accent-primary)] hover:underline"
               >
                 <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
                 Dashboard
@@ -450,7 +450,7 @@ export default function SettingsClient({
                       <button
                         type="button"
                         onClick={() => removeGoal(goal)}
-                        className="hover:opacity-75 rounded-full p-0.5"
+                        className="hover:opacity-75 rounded-full p-1.5 -mr-1 min-h-[32px] min-w-[32px] inline-flex items-center justify-center"
                         aria-label={`Remove goal ${goal}`}
                       >
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -496,7 +496,7 @@ export default function SettingsClient({
                     key={suggestion}
                     type="button"
                     onClick={() => addGoal(suggestion)}
-                    className="text-xs px-3 py-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                    className="text-xs px-3.5 py-2 min-h-[36px] rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
                   >
                     + {suggestion}
                   </button>

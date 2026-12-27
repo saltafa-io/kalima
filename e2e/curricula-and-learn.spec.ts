@@ -29,7 +29,8 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await expect(page.getByText('Everyday Arabic Basics')).toHaveCount(0);
     await page.getByRole('button', { name: 'All Tracks', exact: true }).click();
 
-    // Search & filter curricula
+    // Search & filter curricula (extra filters live inside the collapsible Filters toggle)
+    await page.getByRole('button', { name: /Filters/i }).click();
     await page.getByRole('button', { name: 'Beginner', exact: true }).click();
     await page.getByPlaceholder('Search by name or description...').fill('Everyday Arabic');
     await expect(page.getByText('Everyday Arabic Basics')).toBeVisible();
@@ -49,17 +50,17 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await expect(page.getByText('Phrase 1 of 2')).toBeVisible();
     await expect(page.getByText('مَرْحَبًا')).toBeVisible();
     await expect(page.getByText('Warm, friendly welcome used across the GCC.')).toBeVisible();
-    await page.getByRole('button', { name: 'Hide Harakat' }).click();
+    await page.getByRole('button', { name: 'Harakat' }).click();
     await expect(page.getByText('مرحبا')).toBeVisible();
-    await page.getByRole('button', { name: 'Show Harakat' }).click();
+    await page.getByRole('button', { name: 'Harakat' }).click();
     await expect(page.getByText('مَرْحَبًا')).toBeVisible();
 
     await expect(page.getByText('Hello')).toBeVisible();
     await expect(page.getByText('Marhaban')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Hide English' }).click();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
     await expect(page.getByText('Hello')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Show English' }).click();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
     await expect(page.getByText('Hello')).toBeVisible();
 
     await page.getByRole('button', { name: /Listen/i }).first().click();
@@ -78,7 +79,7 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
 
     // Practice with fake mic audio recording and verify feedback unlocks completion
     await recordFakeAudioSample(page);
-    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('كيف الحال');
+    await page.getByPlaceholder('Type or tap Speak…').fill('كيف الحال');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
@@ -99,7 +100,7 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await page.getByRole('link', { name: /Continue to Next Lesson: Polite Requests/ }).click();
     await expect(page.getByRole('heading', { name: 'Polite Requests' })).toBeVisible();
 
-    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('شكرا');
+    await page.getByPlaceholder('Type or tap Speak…').fill('شكرا');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
 
@@ -127,7 +128,7 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await page.getByRole('button', { name: 'Enroll & Start Learning' }).click();
     await expect(page).toHaveURL(/\/learn\?lessonId=.*&enrollmentId=/);
 
-    await page.getByPlaceholder('اكتب ردك بالعربية أو استخدم الميكروفون').fill('مرحبا');
+    await page.getByPlaceholder('Type or tap Speak…').fill('مرحبا');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();

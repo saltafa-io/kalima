@@ -95,8 +95,14 @@ export default function AuthClient({ initialError = null }: AuthClientProps) {
           <span className="inline-block text-xs font-semibold uppercase tracking-wide text-[var(--accent-primary)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-3 py-1 rounded-full">
             GCC &amp; Omani Early Beta
           </span>
-          <h1 className="text-3xl font-bold text-[var(--ink-primary)] font-arabic">
-            كليمة - تسجيل الدخول
+          <p
+            className="text-xl font-bold text-[var(--accent-primary)] font-arabic"
+            dir="rtl"
+          >
+            كليمة
+          </p>
+          <h1 className="text-3xl font-bold text-[var(--ink-primary)]">
+            Sign in to Kalima
           </h1>
           <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
             Sign in with Google to save your Gulf and Omani Arabic lessons, voice practice chats, and local-timezone streaks.
@@ -154,15 +160,15 @@ export default function AuthClient({ initialError = null }: AuthClientProps) {
           )}
         </button>
 
-        <div className="pt-2 flex items-center justify-between text-xs text-[var(--ink-muted)] border-t border-[var(--border-default)]">
+        <div className="pt-1 flex items-center justify-between text-xs text-[var(--ink-muted)] border-t border-[var(--border-default)]">
           <Link
             href="/demo"
-            className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-primary)] hover:underline"
+            className="inline-flex items-center gap-1.5 min-h-[40px] font-semibold text-[var(--accent-primary)] hover:underline"
           >
             <Mic className="w-3.5 h-3.5" aria-hidden="true" />
             Try Voice Demo first
           </Link>
-          <Link href="/" className="hover:text-[var(--ink-primary)] transition-colors">
+          <Link href="/" className="inline-flex items-center min-h-[40px] px-2 hover:text-[var(--ink-primary)] transition-colors">
             Home
           </Link>
         </div>

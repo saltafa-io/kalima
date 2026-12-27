@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
@@ -118,6 +118,8 @@ export default function LearnClient({
   const [quota, setQuota] = useState<AIQuotaStatus | null>(initialQuota);
   const [isCompleting, setIsCompleting] = useState(false);
   const [completionSummary, setCompletionSummary] = useState<CompletionSummary | null>(null);
+  const latestReplyRef = useRef<HTMLDivElement | null>(null);
+  const prevTurnCountRef = useRef<number>(initialTurns.length);
 
   useEffect(() => {
     setCurrentItemIndex(0);
@@ -142,6 +144,13 @@ export default function LearnClient({
   );
   const isLastItem = currentItemIndex === items.length - 1;
   const canCompleteLesson = practicedTurnCount >= 1;
+
+  useEffect(() => {
+    if (practicedTurnCount > prevTurnCountRef.current) {
+      latestReplyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    prevTurnCountRef.current = practicedTurnCount;
+  }, [practicedTurnCount]);
 
   const activeDialect = resolvePracticeDialect({
     itemDialect: currentItem?.dialect,
@@ -465,7 +474,7 @@ export default function LearnClient({
                   type="button"
                   onClick={handleClearChat}
                   disabled={isClearingChat}
-                  className="inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--danger-ink)] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-2.5 rounded-full text-[var(--ink-muted)] hover:text-[var(--danger-ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50 transition-colors"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   <span>{isClearingChat ? 'Clearing…' : 'Clear Chat'}</span>
@@ -482,8 +491,8 @@ export default function LearnClient({
         </div>
 
         {/* Active Prompt Card */}
-        <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-5 sm:p-7 text-center space-y-4">
-          <p className="text-[2.1rem] sm:text-[2.75rem] text-[var(--ink-primary)] font-arabic font-semibold leading-[1.9]" dir="rtl">
+        <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-6 text-center space-y-3">
+          <p className="text-[2rem] sm:text-[2.65rem] text-[var(--ink-primary)] font-arabic font-semibold leading-[1.75]" dir="rtl">
             {displayedArabic}
           </p>
 
@@ -495,33 +504,55 @@ export default function LearnClient({
               label="Listen"
               showSlowToggle
             />
+          </div>
+
+          {/* Compact single-row view toggles so Speak & input stay above the fold */}
+          <div
+            className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-default)]"
+            role="group"
+            aria-label="Phrase display toggles"
+          >
             {currentItem.content_arabic_vocalized && (
               <button
                 type="button"
+                aria-pressed={showHarakat}
                 onClick={() => updatePref('showHarakat', !showHarakat)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold transition-colors touch-manipulation ${
+                  showHarakat
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
               >
-                {showHarakat ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                {showHarakat ? 'Hide Harakat' : 'Show Harakat'}
+                {showHarakat ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
+                <span>Harakat</span>
               </button>
             )}
             {currentItem.content_english && (
               <button
                 type="button"
+                aria-pressed={showEnglish}
                 onClick={() => setShowEnglish((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold transition-colors touch-manipulation ${
+                  showEnglish
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
               >
-                {showEnglish ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                {showEnglish ? 'Hide English' : 'Show English'}
+                <span>EN</span>
               </button>
             )}
             {currentItem.content_transliteration && (
               <button
                 type="button"
+                aria-pressed={showTransliteration}
                 onClick={() => updatePref('showTransliteration', !showTransliteration)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors"
+                className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold transition-colors touch-manipulation ${
+                  showTransliteration
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
               >
-                {showTransliteration ? 'Hide Pronunciation' : 'Show Pronunciation'}
+                <span>Pronunciation</span>
               </button>
             )}
           </div>
@@ -558,8 +589,9 @@ export default function LearnClient({
                   sendTurn(inputText, lastAudio);
                 }
               }}
+              dir="auto"
               className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
-              placeholder="اكتب ردك بالعربية أو استخدم الميكروفون"
+              placeholder="Type or tap Speak…"
             />
             <button
               type="button"
@@ -614,8 +646,9 @@ export default function LearnClient({
                   <button
                     key={idx}
                     type="button"
+                    dir="rtl"
                     onClick={() => setInputText(prompt)}
-                    className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
+                    className="text-sm sm:text-base px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
                   >
                     {prompt}
                   </button>
@@ -689,10 +722,14 @@ export default function LearnClient({
         {conversationHistory.length > 0 && (
           <div className="space-y-4 pt-3 border-t border-[var(--border-default)]">
             {conversationHistory.map((turn, idx) => (
-              <div key={idx} className="space-y-2">
+              <div
+                key={idx}
+                ref={idx === conversationHistory.length - 1 ? latestReplyRef : null}
+                className="space-y-2 scroll-mt-20"
+              >
                 <div className="flex justify-end">
                   <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
-                    <p className="font-arabic text-lg">{turn.user.text}</p>
+                    <p className="font-arabic text-lg" dir="rtl">{turn.user.text}</p>
                     {turn.user.hasAudio && (
                       <span className="block text-xs opacity-85 mt-0.5">
                         Voice recording analyzed

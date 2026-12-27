@@ -3,10 +3,17 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getActiveListeningPool } from '@/lib/services/curriculumService';
 import { getDueListeningQueue } from '@/lib/services/listeningReviewService';
-import type { ListeningQuizItem } from '@/lib/services/listeningQuiz';
+import {
+  buildListeningQuizRounds,
+  DEFAULT_QUIZ_ROUND_COUNT,
+  filterQuizItems,
+  type ListeningQuizItem,
+} from '@/lib/services/listeningQuiz';
 import ListenQuizClient from './ListenQuizClient';
 
 export const dynamic = 'force-dynamic';
+
+const WARMUP_ROUND_COUNT = 3;
 
 interface ListenPageProps {
   searchParams: Promise<{
@@ -69,10 +76,18 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
     );
   }
 
+  const priorityIds = isReviewMode || isWarmupMode ? dueItemIds : [];
+  // Build randomized rounds once on the server so SSR and client hydration match (prevents React #418)
+  const initialRounds = buildListeningQuizRounds(filterQuizItems(items, 'all'), {
+    count: isWarmupMode ? WARMUP_ROUND_COUNT : DEFAULT_QUIZ_ROUND_COUNT,
+    priorityIds,
+  });
+
   return (
     <ListenQuizClient
       items={items}
-      initialPriorityIds={isReviewMode || isWarmupMode ? dueItemIds : []}
+      initialRounds={initialRounds}
+      initialPriorityIds={priorityIds}
       initialReviewMode={isReviewMode && dueItemIds.length > 0}
       initialWarmupMode={isWarmupMode}
     />

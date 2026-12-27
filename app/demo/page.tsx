@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AgentResponse } from '@/types/agent';
 import { DEMO_SCENARIOS, type DemoScenario } from '@/lib/ai/demoResponder';
@@ -24,6 +24,13 @@ export default function DemoPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<DemoTurn[]>([]);
+  const latestReplyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (history.length > 0) {
+      latestReplyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [history.length]);
 
   const sendTurn = async (text: string, audio?: Blob | null) => {
     const trimmed = text.trim();
@@ -102,7 +109,7 @@ export default function DemoPage() {
           <button
             type="button"
             onClick={() => setShowHarakat((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors shrink-0 touch-manipulation"
           >
             {showHarakat ? (
               <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -193,8 +200,9 @@ export default function DemoPage() {
                   sendTurn(inputText, lastAudio);
                 }
               }}
+              dir="auto"
               className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
-              placeholder="اكتب ردك بالعربية أو استخدم الميكروفون…"
+              placeholder="Type or tap Speak…"
             />
             <button
               type="button"
@@ -246,8 +254,9 @@ export default function DemoPage() {
                   <button
                     key={idx}
                     type="button"
+                    dir="rtl"
                     onClick={() => setInputText(prompt)}
-                    className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
+                    className="text-sm sm:text-base px-3.5 py-2 min-h-[40px] rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
                   >
                     {prompt}
                   </button>
@@ -312,10 +321,14 @@ export default function DemoPage() {
         {history.length > 0 && (
           <div className="space-y-4 pt-3 border-t border-[var(--border-default)]">
             {history.map((turn, idx) => (
-              <div key={idx} className="space-y-2">
+              <div
+                key={idx}
+                ref={idx === history.length - 1 ? latestReplyRef : null}
+                className="space-y-2 scroll-mt-20"
+              >
                 <div className="flex justify-end">
                   <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
-                    <p className="font-arabic text-lg">{turn.user.text}</p>
+                    <p className="font-arabic text-lg" dir="rtl">{turn.user.text}</p>
                     {turn.user.hasAudio && (
                       <span className="block text-xs opacity-85 mt-0.5">
                         Voice recording analyzed

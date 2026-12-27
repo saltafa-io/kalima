@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
 import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
@@ -68,6 +68,13 @@ export default function MissionClient({
   const [missionSaved, setMissionSaved] = useState(false);
   const [quota, setQuota] = useState<AIQuotaStatus | null>(initialQuota);
   const [error, setError] = useState<string | null>(null);
+  const latestReplyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (turns.length > 0) {
+      latestReplyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [turns.length]);
 
   useEffect(() => {
     const matched = getMissionById(initialMissionId);
@@ -416,7 +423,11 @@ export default function MissionClient({
         </div>
 
         {turns.map((turn, idx) => (
-          <div key={idx} className="space-y-2.5">
+          <div
+            key={idx}
+            ref={idx === turns.length - 1 ? latestReplyRef : null}
+            className="space-y-2.5 scroll-mt-20"
+          >
             <div className="flex justify-end">
               <div className="bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] rounded-2xl rounded-br-sm px-4 py-3 max-w-[85%] text-base">
                 <p className="font-arabic text-lg" dir="rtl">{turn.user.text}</p>
@@ -449,8 +460,9 @@ export default function MissionClient({
                 sendTurn(inputText, lastAudio);
               }
             }}
+            dir="auto"
             className="flex-1 min-w-0 px-3.5 py-3 text-base bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-xl text-[var(--ink-primary)]"
-            placeholder="رد بالعربية أو استخدم الميكروفون"
+            placeholder="Type or tap Speak…"
           />
           <button
             type="button"

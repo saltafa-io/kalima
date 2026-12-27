@@ -77,7 +77,7 @@ test.describe('Landing Page & Authentication Guards', () => {
       await page.goto(protectedPath);
       await expect(page).toHaveURL(/\/auth$/);
       await expect(
-        page.getByRole('heading', { name: /كليمة - تسجيل الدخول/ })
+        page.getByRole('heading', { name: 'Sign in to Kalima' })
       ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     }

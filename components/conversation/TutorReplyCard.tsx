@@ -15,6 +15,24 @@ const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
   suggest: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]',
 };
 
+function renderBidiText(content: string): React.ReactNode {
+  const parts = content.split(/("[\u0600-\u06FF][^"]*")/g);
+  if (parts.length <= 1) return content;
+  return parts.map((part, idx) =>
+    /^"[\u0600-\u06FF]/.test(part) ? (
+      <React.Fragment key={idx}>
+        &ldquo;
+        <bdi dir="rtl" className="font-arabic font-semibold text-[var(--ink-primary)]">
+          {part.slice(1, -1)}
+        </bdi>
+        &rdquo;
+      </React.Fragment>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
+
 interface TutorReplyCardProps {
   agent: AgentResponse;
   speechLang: string;
@@ -104,7 +122,7 @@ export default function TutorReplyCard({
               >
                 {tip.type}
               </span>
-              <span>{tip.content}</span>
+              <span>{renderBidiText(tip.content)}</span>
             </div>
           ))}
         </div>

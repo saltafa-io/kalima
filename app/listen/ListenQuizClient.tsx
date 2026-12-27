@@ -31,6 +31,7 @@ const WARMUP_ROUND_COUNT = 3;
 
 interface ListenQuizClientProps {
   items: ListeningQuizItem[];
+  initialRounds?: ListeningQuizRound[];
   initialPriorityIds?: string[];
   initialReviewMode?: boolean;
   initialWarmupMode?: boolean;
@@ -44,6 +45,7 @@ interface RoundResult {
 
 export default function ListenQuizClient({
   items,
+  initialRounds,
   initialPriorityIds = [],
   initialReviewMode = false,
   initialWarmupMode = false,
@@ -57,11 +59,13 @@ export default function ListenQuizClient({
     initialReviewMode && initialPriorityIds.length > 0
   );
   const [warmupModeActive, setWarmupModeActive] = useState(initialWarmupMode);
-  const [rounds, setRounds] = useState<ListeningQuizRound[]>(() =>
-    buildListeningQuizRounds(filterQuizItems(items, 'all'), {
-      count: initialWarmupMode ? WARMUP_ROUND_COUNT : DEFAULT_QUIZ_ROUND_COUNT,
-      priorityIds: initialPriorityIds,
-    })
+  const [rounds, setRounds] = useState<ListeningQuizRound[]>(
+    () =>
+      initialRounds ??
+      buildListeningQuizRounds(filterQuizItems(items, 'all'), {
+        count: initialWarmupMode ? WARMUP_ROUND_COUNT : DEFAULT_QUIZ_ROUND_COUNT,
+        priorityIds: initialPriorityIds,
+      })
   );
   const [roundIndex, setRoundIndex] = useState(0);
   const [selectedChoiceId, setSelectedChoiceId] = useState<string | null>(null);
@@ -244,7 +248,7 @@ export default function ListenQuizClient({
                   onClick={() => updatePref('autoPlayQuiz', !autoPlay)}
                   aria-pressed={autoPlay}
                   title="Play next clip automatically when you tap Next Clip"
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full text-xs font-semibold border transition-colors touch-manipulation ${
                     autoPlay
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]'
                       : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)]'
@@ -253,7 +257,7 @@ export default function ListenQuizClient({
                   <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Autoplay</span>
                 </button>
-                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] tabular-nums shrink-0">
+                <span className="inline-flex items-center text-xs font-semibold px-3 py-2 min-h-[40px] rounded-full bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] tabular-nums shrink-0">
                   Round {roundIndex + 1} / {rounds.length}
                 </span>
               </div>
@@ -271,7 +275,7 @@ export default function ListenQuizClient({
                   key={option.id}
                   type="button"
                   onClick={() => startNewQuiz(option.id)}
-                  className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs sm:text-sm font-semibold border transition-colors touch-manipulation tabular-nums ${
+                  className={`px-3.5 py-2 min-h-[40px] rounded-full text-xs sm:text-sm font-semibold border transition-colors touch-manipulation tabular-nums ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                       : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'

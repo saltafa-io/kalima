@@ -139,81 +139,83 @@ export default function LandingPage() {
         className="border-b border-[var(--border-default)]"
         style={{ background: 'var(--hero-surface)' }}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-12 lg:py-14">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-start">
             {/* Left Headline Column */}
-            <div className="lg:col-span-6 space-y-5">
+            <div className="lg:col-span-6 space-y-3.5 sm:space-y-5 lg:pt-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-primary)] text-xs font-semibold">
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>GCC Early Beta · Gulf, Omani &amp; Workplace</span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--ink-primary)] text-balance leading-[1.12]">
+              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--ink-primary)] text-balance leading-[1.1]">
                 Speak Arabic with confidence
               </h1>
 
-              <p className="text-base sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl">
+              <p className="text-sm sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl">
                 Built for expats and visitors in the UAE, Oman, Saudi Arabia, Qatar, Kuwait, and Bahrain. Practice real taxi, café, clinic, and office Gulf Arabic in minutes a day.
               </p>
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
+              <div className="space-y-2.5 pt-0.5">
                 <Link
                   href="/demo"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold shadow-sm transition-colors touch-manipulation"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold shadow-sm transition-colors touch-manipulation"
                 >
                   <Mic className="w-4 h-4" aria-hidden="true" />
                   <span>Try Live Voice Demo</span>
                 </Link>
 
-                <Link
-                  href="/auth"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] border border-[var(--border-default)] font-semibold transition-colors touch-manipulation"
-                >
-                  <span>Start Free with Google</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/auth"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] border border-[var(--border-default)] text-sm font-semibold transition-colors touch-manipulation whitespace-nowrap"
+                  >
+                    <span>Start Free with Google</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
 
-                <button
-                  type="button"
-                  onClick={openModal}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[var(--accent-secondary-soft)] hover:opacity-90 text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] font-semibold transition-opacity touch-manipulation"
-                >
-                  Join Beta
-                </button>
+                  <button
+                    type="button"
+                    onClick={openModal}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-[var(--accent-secondary-soft)] hover:opacity-90 text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] text-sm font-semibold transition-opacity touch-manipulation whitespace-nowrap"
+                  >
+                    Join Beta
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-[var(--ink-muted)]">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
+                <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  No card required
+                  No card
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  Gulf &amp; Omani dialects
+                  Gulf &amp; Omani
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-                  Mobile-first voice practice
+                  Mobile voice
                 </span>
               </div>
             </div>
 
             {/* Right Interactive 30-Second Phrase Deck */}
             <div className="lg:col-span-6">
-              <div className="surface-card rounded-3xl p-5 sm:p-7 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="surface-card rounded-3xl p-4 sm:p-7 space-y-3 sm:space-y-4">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-lg sm:text-xl font-bold text-[var(--ink-primary)]">
+                    <h2 className="text-base sm:text-xl font-bold text-[var(--ink-primary)]">
                       Try a Demo Phrase Right Now
                     </h2>
-                    <p className="text-sm text-[var(--ink-muted)] mt-0.5">
-                      Tap a situation, toggle vowels, and hear how locals actually say it
+                    <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-0.5">
+                      Tap a situation and hear how locals say it
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowHarakat((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full text-xs sm:text-sm font-semibold bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)] hover:text-[var(--ink-primary)] transition-colors shrink-0 touch-manipulation"
                   >
                     {showHarakat ? (
                       <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -233,7 +235,7 @@ export default function LandingPage() {
                         key={phrase.id}
                         type="button"
                         onClick={() => setSelectedPhraseId(phrase.id)}
-                        className={`px-3.5 py-2 min-h-[38px] rounded-full text-sm font-semibold border transition-colors touch-manipulation ${
+                        className={`px-3 py-2 min-h-[40px] rounded-full text-xs sm:text-sm font-semibold border transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
                           isSelected
                             ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
                             : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
