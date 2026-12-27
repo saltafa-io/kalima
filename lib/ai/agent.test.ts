@@ -166,4 +166,50 @@ describe('ArabicAIAgent', () => {
     expect(systemPromptArg).toContain('OM');
     expect(res.nextPrompts).toEqual(['واجد زين']);
   });
+
+  it('parses comprehension fields (vocalized, transliteration, chunks, hint) and marks understood on audio turns >= 0.6', async () => {
+    jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
+      JSON.stringify({
+        arabic: 'الحمد لله تمام!',
+        responseVocalized: 'الْحَمْدُ لِلَّه تَمَام!',
+        transliteration: 'Al-hamdulillah tamam!',
+        translation: 'All good, praise God!',
+        chunks: [
+          { arabic: 'تمام', meaning: 'all good' },
+          { arabic: 'أخبارك', meaning: 'your news' },
+        ],
+        hint: {
+          arabic: 'واجد زين',
+          english: 'Very good',
+          transliteration: 'Wajid zayn',
+        },
+        teaching: [{ type: 'encourage', content: 'Natural Omani reply!' }],
+        nextPrompts: ['واجد زين'],
+      })
+    );
+
+    const agent = new ArabicAIAgent(baseConfig, {
+      userLevel: 'beginner',
+      dialect: 'omani',
+      previousExchanges: [],
+    });
+    const res = await agent.processUserInput(
+      'مو أخبارك؟',
+      new Blob(['audio'], { type: 'audio/webm' }),
+      'مو أخبارك؟'
+    );
+
+    expect(res.understood).toBe(true);
+    expect(res.responseVocalized).toBe('الْحَمْدُ لِلَّه تَمَام!');
+    expect(res.transliteration).toBe('Al-hamdulillah tamam!');
+    expect(res.chunks).toEqual([
+      { arabic: 'تمام', meaning: 'all good' },
+      { arabic: 'أخبارك', meaning: 'your news' },
+    ]);
+    expect(res.hint).toEqual({
+      arabic: 'واجد زين',
+      english: 'Very good',
+      transliteration: 'Wajid zayn',
+    });
+  });
 });

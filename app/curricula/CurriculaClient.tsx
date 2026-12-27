@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type { Curriculum } from '@/types/curriculum';
 import type { User } from '@supabase/supabase-js';
-import { TrendingUp, Search, PlayCircle } from 'lucide-react';
+import { TrendingUp, Search, PlayCircle, Headphones, ArrowRight } from 'lucide-react';
 
 interface CurriculaClientProps {
   initialCurricula: Curriculum[];
@@ -159,6 +159,16 @@ export default function CurriculaClient({
         <p className="text-sm text-[var(--ink-secondary)]">
           Structured GCC, Omani, office, and reading starter packs tuned for everyday conversations.
         </p>
+        <div className="pt-1.5">
+          <Link
+            href="/listen"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:bg-[var(--bg-subtle)] transition-colors"
+          >
+            <Headphones className="w-4 h-4" aria-hidden="true" />
+            <span>Try the 10-Clip Listening Quiz</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       {/* Filters & Search */}

@@ -7,6 +7,7 @@ import {
   Settings,
   LayoutDashboard,
   BookOpen,
+  Headphones,
   Mic,
   ChevronDown,
   ArrowLeft,
@@ -111,6 +112,7 @@ export default function UserMenu() {
     ? [
         { href: '/dashboard', label: 'Dashboard' },
         { href: '/curricula', label: 'Curricula' },
+        { href: '/listen', label: 'Listen' },
         { href: '/demo', label: 'Demo' },
       ]
     : [
@@ -223,6 +225,14 @@ export default function UserMenu() {
                         Curricula
                       </Link>
                       <Link
+                        href="/listen"
+                        className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        <Headphones className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                        Listening Quiz
+                      </Link>
+                      <Link
                         href="/demo"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
                         onClick={() => setIsOpen(false)}
@@ -261,10 +271,11 @@ export default function UserMenu() {
           aria-label="Mobile navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-header)] backdrop-blur-md border-t border-[var(--border-default)] pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="grid grid-cols-4 h-16 max-w-md mx-auto">
+          <div className="grid grid-cols-5 h-16 max-w-md mx-auto">
             {[
               { href: '/dashboard', label: 'Today', Icon: LayoutDashboard },
               { href: '/curricula', label: 'Tracks', Icon: BookOpen },
+              { href: '/listen', label: 'Listen', Icon: Headphones },
               { href: '/demo', label: 'Sandbox', Icon: Mic },
               { href: '/settings', label: 'Profile', Icon: Settings },
             ].map(({ href, label, Icon }) => {

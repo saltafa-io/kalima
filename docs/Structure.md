@@ -22,7 +22,7 @@ kalima/
 │       ├── 20261209180000_add_conversation_history_and_quotas.sql
 │       └── 20261210000000_add_omani_gcc_tracks_and_audio.sql
 ├── scripts/
-│   └── seed-gcc-audio.mjs          # Standalone CLI seeding lesson-audio clips via local files or free Gemini TTS.
+│   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio + showcase presets (Gemini/Groq TTS + Whisper check).
 ├── e2e/
 │   ├── support/
 │   │   ├── mockSupabaseServer.mjs  # Local stateful Auth + PostgREST + RPC HTTP mock for E2E runs.
@@ -31,7 +31,8 @@ kalima/
 │   ├── landing-and-auth.spec.ts    # Landing phrase deck, theme switcher, Join Beta modal, auth guards & errors.
 │   ├── demo.spec.ts                # Public /demo GCC/Omani scenarios, multi-turn chat, TTS, and mic capture.
 │   ├── onboarding-and-settings.spec.ts # First-time GCC/Omani onboarding, skip flow, dialect/timezone/goals.
-│   ├── curricula-and-learn.spec.ts # Curriculum focus filter/enroll, Harakat toggle, turn guard & completion.
+│   ├── curricula-and-learn.spec.ts # Curriculum filter/enroll, Understood!/Details, chunks, tap-to-peek English, hints & completion.
+│   ├── listen-quiz.spec.ts         # Authenticated /listen 10-clip ear-training quiz, mobile 5th tab & overflow check.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -49,8 +50,11 @@ kalima/
 │   │   └── page.tsx                # Server component for fetching dashboard data & stats.
 │   ├── demo/page.tsx               # Unauthenticated interactive demo calling /api/demo.
 │   ├── learn/
-│   │   ├── LearnClient.tsx         # Rich /learn UI with TTS, English/translit, teaching & summary.
+│   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.
+│   ├── listen/
+│   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip audio comprehension quiz backed by pre-cached CDN clips.
+│   │   └── page.tsx                # Authenticated Server Component loading the active listening quiz pool.
 │   ├── settings/
 │   │   ├── SettingsClient.tsx      # Onboarding & profile preferences form (name, level, dialect, goals).
 │   │   └── page.tsx                # Authenticated Server Component loading profile state.
@@ -72,9 +76,11 @@ kalima/
 │   │   └── ThemeSwitcher.tsx       # Accessible live theme switcher dropdown rendered in header navigation.
 │   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and mobile bottom tab bar.
 │   ├── audio/
-│   │   ├── ArabicSpeakButton.tsx   # Safari-synchronous cached CDN / neural TTS playback -> browser speech fallback.
-│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture component.
-│   ├── feedback/PronunciationFeedback.tsx # Displays pronunciation score, corrections, and tips.
+│   │   ├── ArabicSpeakButton.tsx   # Safari-synchronous cached CDN / neural TTS playback with 0.75× slow toggle.
+│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder voice capture (releases mic tracks on stop).
+│   ├── conversation/
+│   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, chunks, tap-to-peek English).
+│   ├── feedback/PronunciationFeedback.tsx # Calm Understood! status pill with collapsible Details score panel.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
@@ -86,15 +92,17 @@ kalima/
 │   │   ├── openai.ts               # Optional OpenAI transport wrapper (chat, STT, TTS) + mock fallback.
 │   │   ├── providers.ts            # $0 Gemini LLM + Gemini/Groq neural TTS + Groq Whisper STT router.
 │   │   ├── providers.test.ts       # Unit tests for audio validation and Gemini/Groq LLM, STT & TTS contracts.
-│   │   └── speechPresets.ts        # Shared whitelisted vocalized GCC/Omani/Office presets for /, /demo, and /api/tts/preset.
+│   │   └── speechPresets.ts        # Shared whitelisted presets + getPresetAudioUrl() CDN helper for /, /demo, and /api/tts/preset.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
 │   ├── services/
 │   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
-│   │   ├── curriculumService.ts    # Curriculum, lesson practice, and getNextLesson helpers.
+│   │   ├── curriculumService.ts    # Curriculum, lesson practice, getActiveListeningPool, and getNextLesson helpers.
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
+│   │   ├── listeningQuiz.ts        # Pure track filtering & 10-round distractor-aware listening quiz builder.
+│   │   ├── listeningQuiz.test.ts   # Unit tests for listeningQuiz round generation & filtering.
 │   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.
 │   │   ├── profileService.test.ts  # Unit tests for profileService & dialect helpers.
 │   │   ├── progressService.ts      # Score/attempt accumulation and enrollment completion logic.

@@ -215,6 +215,11 @@ export default function VoiceRecorder({
             setError('Could not finalize audio recording. Please try again.');
           } finally {
             chunksRef.current = [];
+            recorderRef.current = null;
+            if (streamRef.current) {
+              streamRef.current.getTracks().forEach((track) => track.stop());
+              streamRef.current = null;
+            }
           }
         };
 

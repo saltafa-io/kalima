@@ -119,8 +119,12 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     const sentBody = JSON.parse(String(init.body));
     expect(sentBody.systemInstruction.parts[0].text).toContain('Arabic tutor');
     expect(sentBody.contents[1].role).toBe('model');
-    expect(sentBody.generationConfig.maxOutputTokens).toBe(1000);
+    expect(sentBody.generationConfig.maxOutputTokens).toBe(1200);
     expect(sentBody.generationConfig.responseSchema.type).toBe('OBJECT');
+    expect(sentBody.generationConfig.responseSchema.properties.responseVocalized).toBeDefined();
+    expect(sentBody.generationConfig.responseSchema.properties.transliteration).toBeDefined();
+    expect(sentBody.generationConfig.responseSchema.properties.chunks).toBeDefined();
+    expect(sentBody.generationConfig.responseSchema.properties.hint).toBeDefined();
   });
 
   it('fails over from Gemini TimeoutError to Groq fast LLM when Gemini stalls', async () => {

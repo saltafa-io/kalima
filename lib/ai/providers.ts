@@ -51,7 +51,7 @@ export function buildGeminiGenerationConfig(
   const isGemini4 = model.includes('gemini-4');
   const config: Record<string, unknown> = {
     temperature,
-    maxOutputTokens: Math.max(maxTokens, isGemini4 ? 2048 : 1000),
+    maxOutputTokens: Math.max(maxTokens, isGemini4 ? 2048 : 1200),
     responseMimeType: 'application/json',
     responseSchema: TUTOR_RESPONSE_SCHEMA,
   };
@@ -145,11 +145,41 @@ const TUTOR_RESPONSE_SCHEMA = {
   properties: {
     arabic: {
       type: 'STRING',
-      description: 'Natural Arabic tutor reply.',
+      description: 'Short, natural Arabic reply (1-2 everyday sentences, no Harakat required).',
+    },
+    responseVocalized: {
+      type: 'STRING',
+      description: 'Same Arabic reply with clear Harakat vowel marks for learners.',
+    },
+    transliteration: {
+      type: 'STRING',
+      description: 'Concise Latin phonetic guide for the Arabic reply.',
     },
     translation: {
       type: 'STRING',
       description: 'Clear English translation of the Arabic reply.',
+    },
+    chunks: {
+      type: 'ARRAY',
+      description: '2 to 5 literal word or chunk breakdowns from the Arabic reply.',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          arabic: { type: 'STRING' },
+          meaning: { type: 'STRING' },
+        },
+        required: ['arabic', 'meaning'],
+      },
+    },
+    hint: {
+      type: 'OBJECT',
+      description: 'One short 2-5 word reply starter if the learner gets stuck.',
+      properties: {
+        arabic: { type: 'STRING' },
+        english: { type: 'STRING' },
+        transliteration: { type: 'STRING' },
+      },
+      required: ['arabic', 'english'],
     },
     teaching: {
       type: 'ARRAY',
@@ -174,8 +204,26 @@ const TUTOR_RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ['arabic', 'translation', 'teaching', 'nextPrompts'],
-  propertyOrdering: ['arabic', 'translation', 'teaching', 'nextPrompts'],
+  required: [
+    'arabic',
+    'responseVocalized',
+    'transliteration',
+    'translation',
+    'chunks',
+    'hint',
+    'teaching',
+    'nextPrompts',
+  ],
+  propertyOrdering: [
+    'arabic',
+    'responseVocalized',
+    'transliteration',
+    'translation',
+    'chunks',
+    'hint',
+    'teaching',
+    'nextPrompts',
+  ],
 };
 
 function isTimeoutOrNetworkError(error: unknown): boolean {
@@ -325,7 +373,7 @@ async function generateWithGroqLLM(
   const messages: Array<{ role: string; content: string }> = [
     {
       role: 'system',
-      content: `${systemPrompt}\n\nRespond strictly with a valid JSON object matching the required keys: arabic, translation, teaching, nextPrompts.`,
+      content: `${systemPrompt}\n\nRespond strictly with a valid JSON object containing: arabic, responseVocalized, transliteration, translation, chunks (array of {arabic, meaning}), hint ({arabic, english, transliteration}), teaching (array of {type, content}), and nextPrompts (array of strings).`,
     },
     ...conversationHistory
       .filter((msg) => msg.role !== 'system' && msg.content.trim().length > 0)
@@ -349,7 +397,7 @@ async function generateWithGroqLLM(
           messages,
           response_format: { type: 'json_object' },
           temperature,
-          max_tokens: Math.min(Math.max(maxTokens, 512), 1000),
+          max_tokens: Math.min(Math.max(maxTokens, 768), 1200),
         }),
         signal: AbortSignal.timeout(LLM_ATTEMPT_TIMEOUT_MS),
       });

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Curriculum, LessonItem, UserEnrollment } from '@/types/curriculum';
+import type { ListeningQuizItem } from './listeningQuiz';
 
 export interface NextLessonInfo {
   lessonId: string;
@@ -332,4 +333,113 @@ export async function getLessonForPractice(
     enrollmentId,
     progress,
   };
+}
+
+/**
+ * Loads all active GCC/Omani/Workplace/Signs lesson items using flat queries
+ * (compatible with both Postgres and the offline E2E mock server) for /listen.
+ */
+export async function getActiveListeningPool(
+  supabase: SupabaseClient
+): Promise<ListeningQuizItem[]> {
+  const { data: curriculaRows, error: curriculaError } = await supabase
+    .from('curricula')
+    .select('id, name, slug, dialect_scope, audience_track, order_index, is_active')
+    .eq('is_active', true)
+    .order('order_index', { ascending: true });
+
+  if (curriculaError) {
+    throw new Error(curriculaError.message, { cause: curriculaError });
+  }
+
+  const activeCurricula = (curriculaRows || []) as Curriculum[];
+  if (activeCurricula.length === 0) return [];
+
+  const curriculumById = new Map(activeCurricula.map((c) => [c.id, c]));
+  const curriculumIds = activeCurricula.map((c) => c.id);
+
+  const { data: lessonRows, error: lessonsError } = await supabase
+    .from('lessons')
+    .select('id, curriculum_id, order, title')
+    .in('curriculum_id', curriculumIds)
+    .order('order', { ascending: true });
+
+  if (lessonsError) {
+    throw new Error(lessonsError.message, { cause: lessonsError });
+  }
+
+  const lessons = (lessonRows || []) as Array<{
+    id: string;
+    curriculum_id: string;
+    order: number;
+    title: string;
+  }>;
+  if (lessons.length === 0) return [];
+
+  const lessonById = new Map(lessons.map((l) => [l.id, l]));
+  const lessonIds = lessons.map((l) => l.id);
+
+  const itemsResult = await supabase
+    .from('lesson_items')
+    .select(
+      'id, lesson_id, order, content_arabic, content_arabic_vocalized, content_english, content_transliteration, dialect, audio_url, cultural_note'
+    )
+    .in('lesson_id', lessonIds)
+    .order('order', { ascending: true });
+
+  let itemRows = itemsResult.data as LessonItem[] | null;
+  if (itemsResult.error) {
+    if (
+      itemsResult.error.code === '42703' ||
+      itemsResult.error.code === 'PGRST204' ||
+      /column/i.test(itemsResult.error.message || '')
+    ) {
+      const legacyItems = await supabase
+        .from('lesson_items')
+        .select('id, lesson_id, order, content_arabic, content_english, content_transliteration')
+        .in('lesson_id', lessonIds)
+        .order('order', { ascending: true });
+      if (legacyItems.error) {
+        throw new Error(legacyItems.error.message, { cause: legacyItems.error });
+      }
+      itemRows = legacyItems.data as LessonItem[] | null;
+    } else {
+      throw new Error(itemsResult.error.message, { cause: itemsResult.error });
+    }
+  }
+
+  return (itemRows || [])
+    .map((item) => {
+      const lesson = lessonById.get(item.lesson_id);
+      const curriculum = lesson ? curriculumById.get(lesson.curriculum_id) : undefined;
+      if (!lesson || !curriculum) return null;
+      return {
+        item,
+        lessonOrder: lesson.order ?? 999,
+        curriculumOrder: curriculum.order_index ?? 999,
+        mapped: {
+          id: item.id,
+          lessonId: lesson.id,
+          curriculumId: curriculum.id,
+          curriculumName: curriculum.name,
+          curriculumSlug: curriculum.slug,
+          dialectScope: curriculum.dialect_scope,
+          audienceTrack: curriculum.audience_track,
+          dialect: item.dialect,
+          contentArabic: item.content_arabic,
+          contentArabicVocalized: item.content_arabic_vocalized,
+          contentEnglish: item.content_english,
+          contentTransliteration: item.content_transliteration,
+          audioUrl: item.audio_url,
+          culturalNote: item.cultural_note,
+        } satisfies ListeningQuizItem,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    .sort((a, b) => {
+      if (a.curriculumOrder !== b.curriculumOrder) return a.curriculumOrder - b.curriculumOrder;
+      if (a.lessonOrder !== b.lessonOrder) return a.lessonOrder - b.lessonOrder;
+      return (a.item.order ?? 999) - (b.item.order ?? 999);
+    })
+    .map((entry) => entry.mapped);
 }

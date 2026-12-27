@@ -1,6 +1,6 @@
 ## Kalima — Project Documentation
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 This document describes Kalima's architecture, live database model, client/server flows, environment/deployment configuration, testing gates, and versioned changelog.
 
@@ -55,7 +55,8 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
    - `handle_new_user()` creates a `profiles` row with `level = NULL` and GCC defaults (`dialect = 'gulf'`, `track = 'expat'`, `gcc_country = 'AE'`, `timezone = 'Asia/Dubai'`). On first visit to `/dashboard`, users with missing `profiles` or `level = NULL` redirect once to `/settings?onboarding=1` (with **Skip for now**).
 2. **Curricula, Syllabus & Lesson Practice**
    - `/curricula` lists active tracks (`is_active = true`, ordered by `order_index, name`) with GCC focus filters (`Visitor`, `Expat`, `Omani`, `Gulf`, `Signs & Menus`) and hides archived MSA placeholders without breaking existing enrollments; `/curricula/[curriculumId]` shows all lessons, completion status, best scores, and Review/Practice links.
-   - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items (`content_arabic_vocalized`, `dialect`, `audio_url`, `cultural_note`) and persisted `conversation_turns` server-side, toggles Harakat (`تشكيل`) cleanly while preserving unvocalized scoring, plays Arabic audio (`ArabicSpeakButton`, preferring `audio_url` over browser TTS/`/api/tts`), captures voice/text via `VoiceRecorder`, sends validated audio/text + `itemId` to `POST /api/agent` (which resolves per-item/track Gulf/Omani dialect, runs monotonic `consume_ai_quota` when live providers are enabled, calls Groq `whisper-large-v3-turbo` for STT **only when audio is attached**, sends text + coaching hints to Gemini `gemini-4-hydrogen` with `flash-lite` failover, and stores turns; text-only turns and public `/demo` never invoke Groq), supports `DELETE /api/agent` (`Clear Chat`), and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
+   - `/learn` (`app/learn/page.tsx` + `LearnClient.tsx`) loads lesson items (`content_arabic_vocalized`, `dialect`, `audio_url`, `cultural_note`) and persisted `conversation_turns` server-side, toggles Harakat (`تشكيل`) cleanly while preserving unvocalized scoring, plays Arabic audio (`ArabicSpeakButton`, preferring `audio_url` over browser TTS/`/api/tts` with `0.75×` slow toggle), captures voice/text via `VoiceRecorder` (releasing mic tracks on stop), sends validated audio/text + `itemId` to `POST /api/agent` (which resolves per-item/track Gulf/Omani dialect, runs monotonic `consume_ai_quota` when live providers are enabled, calls Groq `whisper-large-v3-turbo` for STT **only when audio is attached**, sends text + communication-first coaching notes to Gemini `gemini-flash-lite-latest` with `gemini-3.5-flash-lite` + Groq LLM failover, and stores turns including `responseVocalized`, `transliteration`, `chunks`, `hint`, and `understood` inside `agent_response` `jsonb`), renders replies via `TutorReplyCard` (chunk breakdown, tap-to-peek English, calm `Understood!` status with score collapsed inside **Details**), exposes an `I'm stuck — show hint` starter button, supports `DELETE /api/agent` (`Clear Chat`), and saves `best_score`, `attempts`, `completed_at`, and `user_enrollments.status = 'completed'` via `POST /api/progress/complete-lesson`.
+   - `/listen` (`app/listen/page.tsx` + `ListenQuizClient.tsx`, linked from the 5th mobile tab `Listen`, desktop nav, `/dashboard`, and `/curricula`) runs a zero-cost, zero-quota **10-clip ear-first Listening Quiz** backed by `getActiveListeningPool()` and `buildListeningQuizRounds()` (`lib/services/listeningQuiz.ts`) over all 56 active pre-cached CDN phrases — audio plays before text appears, distractors come from same-curriculum/dialect phrases, and reveals link straight to `/learn?lessonId=...`.
 3. **Speech Processing, Voice Recording & Neural Arabic TTS**
    - `VoiceRecorder` pairs optional `SpeechRecognition` live transcription with `MediaRecorder` audio capture (MIME fallback + 60s max cap + self-playback preview + error retry). When `SpeechRecognition` is absent, `MediaRecorder` still captures audio for server analysis via `POST /api/agent`.
    - `ArabicSpeakButton` plays cached CDN audio (`audio_url`, preloaded with `preload="auto"` on the active card) with a pitch-preserving **`0.75×` slow playback** toggle on phrase cards (`showSlowToggle`), falling back cleanly to `/api/tts/preset?id=...` on `/` & `/demo`, `GET /api/tts?text=...` on `/learn`, and browser `SpeechSynthesis` only offline or in mock mode. Playback starts/reuses `<audio>` synchronously inside the tap gesture so iOS Safari allows instant native playback.
@@ -75,7 +76,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
   NEXT_PUBLIC_AI_MODE=mock
   AI_DAILY_TURN_LIMIT=15
   GEMINI_API_KEY=
-  GEMINI_MODEL=gemini-4-hydrogen
+  GEMINI_MODEL=gemini-flash-lite-latest
   GROQ_API_KEY=
   GROQ_STT_MODEL=whisper-large-v3-turbo
   ```
@@ -91,7 +92,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Deployment Configuration (Vercel)
 
-- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_9xmdsudcp8Fgtxhapx6LsNESHM18` from `main` @ `eb1a005`, `READY`)
+- Production domain: `https://kalima-five.vercel.app` (region: `sin1`, framework: Next.js `15.5.29` / React `19.1.10`, latest verified deployment `dpl_E6A9ZsMVkyfxjjzGcMDLCBEY6kET` from `main` @ `51c9d8e`, `READY`)
 - Active Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_AI_MODE=real`, `GEMINI_API_KEY` *(sensitive)*, `GROQ_API_KEY` *(sensitive)*, `GEMINI_MODEL=gemini-flash-lite-latest`, and `AI_DAILY_TURN_LIMIT` (no paid `OPENAI_API_KEY` configured during `$0` beta).
 - Note: Vercel Deployment Protection (`ssoProtection`) is enabled on `*.vercel.app` preview/production domains unless disabled or paired with a custom domain.
 
@@ -103,6 +104,10 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 4. **Live Beta Validation with GCC Users**: Gather real user retention metrics across Gulf & Omani tracks and test iOS Safari / Android Chrome voice playback (`1×` and `0.75×` slow mode) before adding optional Stripe/native mobile wrappers. *(Optional later hardening: add `SUPABASE_SERVICE_ROLE_KEY` on server to restrict `consume_ai_quota` away from `authenticated` and clear Supabase lint `0029`.)*
 
 ## Changelog (versioned entries)
+
+- 2026-12-28 v0.9.32 — Feat(phase-a): Pivot UX to comprehension-first speaking & add 10-clip `/listen` quiz with 5th mobile tab
+  - Files changed: `types/agent.d.ts`, `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `lib/ai/agent.ts`, `lib/ai/agent.test.ts`, `lib/ai/openai.ts`, `lib/ai/demoResponder.ts`, `lib/services/conversationService.ts`, `lib/services/conversationService.test.ts`, `lib/services/curriculumService.ts`, `lib/services/listeningQuiz.ts` (new), `lib/services/listeningQuiz.test.ts` (new), `components/feedback/PronunciationFeedback.tsx`, `components/audio/VoiceRecorder.tsx`, `components/conversation/TutorReplyCard.tsx` (new), `components/auth/UserMenu.tsx`, `app/learn/LearnClient.tsx`, `app/demo/page.tsx`, `app/listen/page.tsx` (new), `app/listen/ListenQuizClient.tsx` (new), `app/dashboard/DashboardClient.tsx`, `app/curricula/CurriculaClient.tsx`, `e2e/support/mockSupabaseServer.mjs`, `e2e/curricula-and-learn.spec.ts`, `e2e/demo.spec.ts`, `e2e/navigation-and-signout.spec.ts`, `e2e/listen-quiz.spec.ts` (new), `README.md`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Shift Kalima from repeat-and-grade pronunciation drills to fast Arabic comprehension and speaking with zero DB migration. Added `responseVocalized`, `transliteration`, literal `chunks`, `hint`, and `understood` inside existing `agent_response` `jsonb`, demoted `%` scores into a collapsible **Details** drawer beneath calm `Understood!` status, defaulted tutor English translations to tap-to-peek, added `"I'm stuck — show hint"` starters, released `MediaStream` mic tracks on stop (clearing the iOS orange mic indicator), and launched a zero-cost 10-clip audio-first Listening Quiz (`/listen`) over the 56 pre-cached CDN phrases with a 5th mobile bottom tab (`Listen`).
 
 - 2026-12-28 v0.9.31 — Fix(ai): Eliminate `/api/agent` Gemini `TimeoutError` by switching default to `gemini-flash-lite-latest` with timeout failover and Groq LLM backup
   - Files changed: `lib/ai/providers.ts`, `lib/ai/providers.test.ts`, `.env.example`, `docs/PROJECT.md`

@@ -83,7 +83,10 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
 
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
     await expect(page.getByText('Voice recording analyzed')).toBeVisible();
-    await expect(page.getByText('Pronunciation Feedback')).toBeVisible();
+    await expect(page.getByText(/Understood!/i)).toBeVisible();
+    await expect(page.getByText('Pronunciation Match')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Details' }).click();
+    await expect(page.getByText('Pronunciation Match')).toBeVisible();
     await expect(completeBtn).toBeEnabled();
 
     await completeBtn.click();
@@ -128,11 +131,21 @@ test.describe('Curricula Enrollment, Lesson Practice & Progress Persistence', ()
     await page.getByRole('button', { name: 'Send' }).click();
 
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+    // Chunk breakdown and tap-to-peek English translation on tutor reply
+    await expect(page.getByLabel('Phrase breakdown')).toBeVisible();
+    await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show English' }).last().click();
     await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toBeVisible();
 
-    // Reloading /learn restores saved turns from Supabase persistence
+    // "I'm stuck" hint rescue flow
+    await page.getByRole('button', { name: "I'm stuck — show hint" }).click();
+    await expect(page.getByRole('button', { name: 'Use hint' })).toBeVisible();
+
+    // Reloading /learn restores saved turns from Supabase persistence (English resets to tap-to-peek)
     await page.reload();
     await expect(page.getByText('Practiced turns this session: 1')).toBeVisible();
+    await expect(page.getByLabel('Phrase breakdown')).toBeVisible();
+    await page.getByRole('button', { name: 'Show English' }).last().click();
     await expect(page.getByText('Welcome! Happy to speak with you today. What would you like to learn?')).toBeVisible();
 
     // Clear Chat removes persisted turns and keeps deletion after reload

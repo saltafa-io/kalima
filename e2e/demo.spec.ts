@@ -36,9 +36,19 @@ test.describe('Public Interactive AI Demo (/demo)', () => {
     await page.getByRole('button', { name: 'Use phrase in input' }).click();
     await page.getByRole('button', { name: 'Send' }).click();
 
+    // Tap-to-peek English translation + phrase breakdown on tutor reply
+    await expect(page.getByLabel('Phrase breakdown')).toBeVisible();
+    await expect(
+      page.getByText('With pleasure! Arabic coffee or coffee with milk?')
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show English' }).last().click();
     await expect(
       page.getByText('With pleasure! Arabic coffee or coffee with milk?')
     ).toBeVisible();
+
+    // "I'm stuck" hint rescue flow
+    await page.getByRole('button', { name: "I'm stuck — show hint" }).click();
+    await expect(page.getByRole('button', { name: 'Use hint' })).toBeVisible();
 
     // Use generated follow-up reply chip for turn 2
     const nextRepliesLabel = page.getByText('Next replies:');
@@ -56,6 +66,8 @@ test.describe('Public Interactive AI Demo (/demo)', () => {
     await page.getByRole('button', { name: 'Send' }).click();
 
     await expect(page.getByText('Voice recording analyzed').last()).toBeVisible();
-    await expect(page.getByText('Pronunciation Feedback').last()).toBeVisible();
+    await expect(page.getByText(/Understood!/i).last()).toBeVisible();
+    await page.getByRole('button', { name: 'Details' }).last().click();
+    await expect(page.getByText('Pronunciation Match').last()).toBeVisible();
   });
 });

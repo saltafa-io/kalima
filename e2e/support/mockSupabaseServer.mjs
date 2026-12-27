@@ -305,6 +305,14 @@ function applyPostgrestFilters(rows, searchParams) {
     } else if (value.startsWith('neq.')) {
       const disallowed = value.slice(4);
       result = result.filter((row) => String(row[key] ?? '') !== disallowed);
+    } else if (value.startsWith('in.(') && value.endsWith(')')) {
+      const allowed = new Set(
+        value
+          .slice(4, -1)
+          .split(',')
+          .map((item) => item.replace(/^"|"$/g, '').trim())
+      );
+      result = result.filter((row) => allowed.has(String(row[key] ?? '')));
     }
   }
   return result;

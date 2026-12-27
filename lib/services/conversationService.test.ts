@@ -93,10 +93,62 @@ describe('conversationService', () => {
     const loaded = await loadLessonConversation(supabase, userId, lessonId);
     expect(loaded).toHaveLength(2);
     expect(loaded[0].agentResponse.teaching).toEqual([]);
+    expect(loaded[0].agentResponse.chunks).toBeUndefined();
 
     const scoped = buildExchangesFromPersistedTurns(loaded, itemId);
     expect(scoped).toHaveLength(1);
     expect(scoped[0].userInput.text).toBe('مرحبا');
+  });
+
+  it('preserves comprehension fields in saveConversationTurn and normalizeStoredAgentResponse', async () => {
+    const insertedPayloads: Array<Record<string, unknown>> = [];
+    const upsertSelectSingle = jest.fn().mockResolvedValue({ data: { id: 'sess-10' }, error: null });
+    const turnInsertSelectSingle = jest.fn().mockResolvedValue({ data: { id: 'turn-10' }, error: null });
+
+    const supabase = {
+      from: jest.fn((table: string) => {
+        if (table === 'conversation_sessions') {
+          return {
+            upsert: jest.fn(() => ({
+              select: jest.fn(() => ({ single: upsertSelectSingle })),
+            })),
+          };
+        }
+        return {
+          insert: jest.fn((row: Record<string, unknown>) => {
+            insertedPayloads.push(row);
+            return {
+              select: jest.fn(() => ({ single: turnInsertSelectSingle })),
+            };
+          }),
+        };
+      }),
+    } as unknown as SupabaseClient;
+
+    await saveConversationTurn(supabase, {
+      userId,
+      lessonId,
+      itemId,
+      userText: 'مو أخبارك',
+      hasAudio: true,
+      agentResponse: {
+        response: 'تمام الحمد لله',
+        responseVocalized: 'تَمَام الْحَمْدُ لِلَّه',
+        transliteration: 'Tamam al-hamdulillah',
+        translation: 'All good, praise God',
+        chunks: [{ arabic: 'تمام', meaning: 'all good' }],
+        hint: { arabic: 'واجد زين', english: 'very good' },
+        understood: true,
+        teaching: [{ type: 'encourage', content: 'Nice!' }],
+      },
+    });
+
+    const saved = insertedPayloads[0].agent_response as Record<string, unknown>;
+    expect(saved.responseVocalized).toBe('تَمَام الْحَمْدُ لِلَّه');
+    expect(saved.transliteration).toBe('Tamam al-hamdulillah');
+    expect(saved.chunks).toEqual([{ arabic: 'تمام', meaning: 'all good' }]);
+    expect(saved.hint).toEqual({ arabic: 'واجد زين', english: 'very good' });
+    expect(saved.understood).toBe(true);
   });
 
   it('saves session upsert and conversation turn cleanly', async () => {

@@ -6,9 +6,10 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 
 - **Google OAuth & Onboarding**: PKCE OAuth via Supabase SSR (`@supabase/ssr`), GCC-focused setup (`visitor | expat` track, GCC country & midnight streak timezone, `gulf` / `omani` / `msa` / `egyptian` / `levantine` dialect, proficiency level, learning goals), and `/settings` preferences management.
 - **Curricula & Syllabus Review**: Browse, filter by GCC focus (`All Tracks`, `Visitor`, `Expat`, `Omani`, `Gulf`, `Signs & Menus`) and level, enroll in structured starter tracks (`/curricula`), inspect lesson-by-lesson scores (`/curricula/[curriculumId]`), and review completed lessons.
-- **Voice-First Lesson Practice (`/learn`)**: Displays Arabic phrases with large mobile-first typography, a live **Harakat (`تشْكِيل`)** toggle, English meanings, transliteration, cultural usage notes, natural neural Arabic speech playback (`audio_url` → `/api/tts` Groq Orpheus Arabic / Gemini Native TTS → browser `SpeechSynthesis` fallback), persisted multi-turn AI tutor replies, daily quota tracking, and Arabic-aware pronunciation scoring.
-- **Live 3-Theme Mobile-First Shell**: Sticky top header + mobile bottom tab bar (`Today`, `Tracks`, `Sandbox`, `Profile`) with a live header theme switcher (`Warm Editorial`, `Night Studio`, `Crisp Utility`) persisted in `localStorage`.
-- **Interactive Landing Deck & Public Demo (`/`, `/demo`)**: Try interactive GCC, Omani, Expat, and Workplace phrases right on `/` with CDN-cached neural Arabic playback (`/api/tts/preset`) or open `/demo` for multi-turn simulated voice/text tutor feedback without signing in, or join the beta waitlist (`/api/waitlist`).
+- **Listening Quiz (`/listen`)**: Ear-first 10-clip audio quiz powered by all 56 pre-cached `lesson-audio` CDN clips (zero AI calls, zero daily quota) with track filters (`All GCC`, `Visitor`, `Omani`, `Expat`, `Gulf`, `Office`, `Signs & Menus`), `0.75×` slow replay, Arabic hint peek, cultural notes, and direct `Practice in Lesson` links.
+- **Comprehension-First Lesson Practice (`/learn`)**: Displays Arabic phrases with large mobile-first typography, a live **Harakat (`تشْكِيل`)** toggle, English meanings, transliteration, cultural usage notes, pre-cached CDN Arabic speech playback with **`0.75×` slow mode** (`audio_url` → `/api/tts` Groq Orpheus / Gemini Native TTS → browser `SpeechSynthesis` fallback), persisted multi-turn AI tutor replies with **literal chunk breakdown**, **tap-to-peek English**, **`I'm stuck` reply hints**, calm **`Understood!`** communication status (with pronunciation score collapsed inside **Details**), and daily quota tracking.
+- **Live 3-Theme Mobile-First Shell**: Sticky top header (compact palette picker on mobile so `كليمة Kalima` never clips) + 5-tab mobile bottom bar (`Today`, `Tracks`, `Listen`, `Sandbox`, `Profile`) with a live theme switcher (`Warm Editorial`, `Night Studio`, `Crisp Utility`) persisted in `localStorage`.
+- **Interactive Landing Deck & Public Demo (`/`, `/demo`)**: Try interactive GCC, Omani, Expat, and Workplace phrases right on `/` with pre-cached CDN audio (`presets/<id>.wav`) and `0.75×` slow mode, or open `/demo` for comprehension-first multi-turn simulated voice/text tutor feedback without signing in, or join the beta waitlist (`/api/waitlist`).
 - **Progress Dashboard (`/dashboard`)**: Displays GCC local-timezone streaks, recent completed lessons formatted with `Intl.DateTimeFormat`, and curriculum completion bars via Supabase Postgres RPCs.
 
 ## Tech Stack
@@ -16,7 +17,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 - **Framework**: Next.js 15 (App Router), React 19, TypeScript
 - **Styling**: Tailwind CSS v4
 - **Auth & Database**: Supabase (Google OAuth, Postgres, RLS, RPCs, CLI migrations)
-- **AI & Speech**: Google Gemini (`gemini-4-hydrogen` with automatic `gemini-flash-lite-latest` / `gemini-3.5-flash-lite` failover for LLM replies), Groq Whisper (`whisper-large-v3-turbo` STT when audio is uploaded on `/learn`), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
+- **AI & Speech**: Google Gemini (`gemini-flash-lite-latest` with `gemini-3.5-flash-lite` + Groq `qwen/qwen3.8-27b` / `openai/gpt-oss-120b` / `openai/gpt-oss-20b` timeout/outage failover for structured JSON replies), Groq Whisper (`whisper-large-v3-turbo` STT when audio is uploaded on `/learn`), Groq Orpheus Arabic (`canopylabs/orpheus-arabic-saudi`) & Gemini Native TTS (`lesson-audio` pre-cached CDN + `/api/tts`), optional OpenAI fallback, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`), `MediaRecorder`
 - **Testing & CI**: Jest (`ts-jest`), Playwright (`@playwright/test`), ESLint, TypeScript (`tsc --noEmit`), GitHub Actions
 
 ## Quick Start
@@ -38,7 +39,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
    NEXT_PUBLIC_AI_MODE=mock
    AI_DAILY_TURN_LIMIT=15
    GEMINI_API_KEY=your-google-ai-studio-key
-   GEMINI_MODEL=gemini-4-hydrogen
+   GEMINI_MODEL=gemini-flash-lite-latest
    GROQ_API_KEY=your-groq-api-key
    GROQ_STT_MODEL=whisper-large-v3-turbo
    ```

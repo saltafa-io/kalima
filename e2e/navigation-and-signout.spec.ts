@@ -13,6 +13,7 @@ test.describe('Navigation & Sign Out', () => {
     const primaryNav = page.getByRole('navigation', { name: 'Primary navigation' });
     await expect(primaryNav.getByRole('link', { name: 'Dashboard' })).toBeVisible();
     await expect(primaryNav.getByRole('link', { name: 'Curricula' })).toBeVisible();
+    await expect(primaryNav.getByRole('link', { name: 'Listen' })).toBeVisible();
     await expect(primaryNav.getByRole('link', { name: 'Demo' })).toBeVisible();
 
     await primaryNav.getByRole('link', { name: 'Curricula' }).click();

@@ -42,9 +42,35 @@ export function normalizeStoredAgentResponse(raw: unknown): AgentResponse {
       ? (obj.pronunciationFeedback as Record<string, unknown>)
       : null;
 
+  const hintRaw =
+    obj.hint && typeof obj.hint === 'object' ? (obj.hint as Record<string, unknown>) : null;
+  const chunks = Array.isArray(obj.chunks)
+    ? obj.chunks.filter(
+        (c): c is NonNullable<AgentResponse['chunks']>[number] =>
+          Boolean(c) &&
+          typeof (c as { arabic?: unknown }).arabic === 'string' &&
+          typeof (c as { meaning?: unknown }).meaning === 'string'
+      )
+    : undefined;
+
   return {
     response: typeof obj.response === 'string' ? obj.response : 'أهلاً! لنواصل المحادثة.',
+    responseVocalized:
+      typeof obj.responseVocalized === 'string' ? obj.responseVocalized : undefined,
+    transliteration:
+      typeof obj.transliteration === 'string' ? obj.transliteration : undefined,
     translation: typeof obj.translation === 'string' ? obj.translation : undefined,
+    chunks: chunks && chunks.length > 0 ? chunks : undefined,
+    hint:
+      hintRaw && typeof hintRaw.arabic === 'string' && typeof hintRaw.english === 'string'
+        ? {
+            arabic: hintRaw.arabic,
+            english: hintRaw.english,
+            transliteration:
+              typeof hintRaw.transliteration === 'string' ? hintRaw.transliteration : undefined,
+          }
+        : undefined,
+    understood: typeof obj.understood === 'boolean' ? obj.understood : undefined,
     teaching: Array.isArray(obj.teaching)
       ? obj.teaching.filter(
           (item): item is AgentResponse['teaching'][number] =>
@@ -247,7 +273,12 @@ export async function saveConversationTurn(
 
   const storedResponse: AgentResponse = {
     response: params.agentResponse.response,
+    responseVocalized: params.agentResponse.responseVocalized,
+    transliteration: params.agentResponse.transliteration,
     translation: params.agentResponse.translation,
+    chunks: params.agentResponse.chunks,
+    hint: params.agentResponse.hint,
+    understood: params.agentResponse.understood,
     teaching: params.agentResponse.teaching,
     nextPrompts: params.agentResponse.nextPrompts,
     suggestedTopics: params.agentResponse.suggestedTopics,

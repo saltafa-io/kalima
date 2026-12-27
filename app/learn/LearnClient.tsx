@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
-import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
+import TutorReplyCard from '@/components/conversation/TutorReplyCard';
 import {
   getDialectMeta,
   getSpeechLanguageForDialect,
@@ -17,7 +17,6 @@ import type {
   AgentResponse,
   AIQuotaStatus,
   ArabicDialect,
-  TeachingAction,
 } from '@/types/agent';
 import {
   ArrowLeft,
@@ -26,6 +25,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Lightbulb,
   Mic,
   RotateCcw,
   Send,
@@ -84,14 +84,6 @@ interface CompletionSummary {
   nextLessonTitle: string | null;
 }
 
-const TEACHING_BADGE_STYLES: Record<TeachingAction['type'], string> = {
-  explain: 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]',
-  correct: 'bg-[var(--warning-soft)] text-[var(--warning-ink)] border border-[var(--warning-border)]',
-  encourage: 'bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-border)]',
-  challenge: 'bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)]',
-  suggest: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border border-[var(--border-default)]',
-};
-
 export default function LearnClient({
   practiceData,
   speechLang,
@@ -115,6 +107,7 @@ export default function LearnClient({
   const [showHarakat, setShowHarakat] = useState(true);
   const [showEnglish, setShowEnglish] = useState(true);
   const [showTransliteration, setShowTransliteration] = useState(true);
+  const [showHint, setShowHint] = useState(false);
 
   const [practicedTurnCount, setPracticedTurnCount] = useState(() => initialTurns.length);
   const [sessionScores, setSessionScores] = useState<number[]>(() =>
@@ -230,6 +223,7 @@ export default function LearnClient({
 
       setLastAudio(null);
       setInputText('');
+      setShowHint(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -273,6 +267,7 @@ export default function LearnClient({
   const handleNextItem = () => {
     setLastAudio(null);
     setInputText('');
+    setShowHint(false);
     setError(null);
     if (currentItemIndex < items.length - 1) {
       setCurrentItemIndex((prev) => prev + 1);
@@ -282,6 +277,7 @@ export default function LearnClient({
   const handlePreviousItem = () => {
     setLastAudio(null);
     setInputText('');
+    setShowHint(false);
     setError(null);
     if (currentItemIndex > 0) {
       setCurrentItemIndex((prev) => prev - 1);
@@ -601,29 +597,70 @@ export default function LearnClient({
           </div>
         </div>
 
-        {/* Suggested Reply Prompts */}
-        {promptSuggestions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[var(--ink-muted)] inline-flex items-center">
-              <Sparkles className="w-3.5 h-3.5 mr-1 text-[var(--accent-secondary)]" aria-hidden="true" />
-              Try replying:
-            </span>
-            {promptSuggestions.map((prompt, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setInputText(prompt)}
-                className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
-              >
-                {prompt}
-              </button>
-            ))}
+        {/* Suggested Reply Prompts & "I'm stuck" Hint */}
+        {(promptSuggestions.length > 0 || latestTurn?.agent.hint) && (
+          <div className="space-y-2.5">
+            {promptSuggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[var(--ink-muted)] inline-flex items-center">
+                  <Sparkles className="w-3.5 h-3.5 mr-1 text-[var(--accent-secondary)]" aria-hidden="true" />
+                  Try replying:
+                </span>
+                {promptSuggestions.map((prompt, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setInputText(prompt)}
+                    className="text-sm sm:text-base px-3.5 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] hover:opacity-85 transition-opacity font-arabic"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {latestTurn?.agent.hint && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowHint((prev) => !prev)}
+                  aria-expanded={showHint}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] hover:opacity-90 transition-opacity touch-manipulation"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{showHint ? 'Hide hint' : "I'm stuck — show hint"}</span>
+                </button>
+
+                {showHint && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--accent-secondary-soft)]/70 border border-[var(--accent-secondary-border)] px-4 py-3">
+                    <div className="space-y-0.5">
+                      <p className="font-arabic text-lg font-semibold text-[var(--ink-primary)]" dir="rtl">
+                        {latestTurn.agent.hint.arabic}
+                      </p>
+                      <p className="text-sm text-[var(--accent-secondary-ink)]">
+                        {latestTurn.agent.hint.english}
+                        {latestTurn.agent.hint.transliteration
+                          ? ` · ${latestTurn.agent.hint.transliteration}`
+                          : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setInputText(latestTurn.agent.hint!.arabic)}
+                      className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] hover:border-[var(--accent-border)] transition-colors shrink-0"
+                    >
+                      Use hint
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {isAgentReplying && (
           <p className="text-sm text-[var(--ink-muted)] text-center" aria-live="polite">
-            AI tutor is replying…
+            {lastAudio ? 'Understanding your reply…' : 'Tutor is replying…'}
           </p>
         )}
         {error && (
@@ -651,43 +688,12 @@ export default function LearnClient({
                   </div>
                 </div>
 
-                <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl rounded-bl-sm p-4 sm:p-5 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className="text-xl sm:text-2xl text-[var(--ink-primary)] font-arabic font-semibold leading-[1.75]" dir="rtl">
-                      {turn.agent.response}
-                    </p>
-                    <ArabicSpeakButton
-                      text={turn.agent.response}
-                      lang={activeSpeechLang}
-                      label="Listen"
-                    />
-                  </div>
-
-                  {turn.agent.translation && (
-                    <p className="text-base text-[var(--ink-secondary)]">{turn.agent.translation}</p>
-                  )}
-
-                  {turn.agent.teaching && turn.agent.teaching.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      {turn.agent.teaching.map((tip, tIdx) => (
-                        <div key={tIdx} className="flex items-start gap-2 text-sm text-[var(--ink-secondary)]">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
-                              TEACHING_BADGE_STYLES[tip.type] || 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                            }`}
-                          >
-                            {tip.type}
-                          </span>
-                          <span>{tip.content}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {turn.agent.pronunciationFeedback && (
-                    <PronunciationFeedback feedback={turn.agent.pronunciationFeedback} />
-                  )}
-                </div>
+                <TutorReplyCard
+                  agent={turn.agent}
+                  speechLang={activeSpeechLang}
+                  showHarakat={showHarakat}
+                  showTransliteration={showTransliteration}
+                />
               </div>
             ))}
           </div>

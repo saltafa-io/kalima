@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   AgentConfig,
+  ArabicChunk,
   ConversationContext,
+  ReplyHint,
   TeachingAction,
   AgentResponse,
 } from '../../types/agent';
@@ -23,9 +25,49 @@ import { getDialectMeta } from '../services/profileService';
 
 interface ParsedLLMResponse {
   arabic: string;
+  responseVocalized?: string;
+  transliteration?: string;
   translation?: string;
+  chunks?: ArabicChunk[];
+  hint?: ReplyHint;
   teaching: TeachingAction[];
   nextPrompts: string[];
+}
+
+function sanitizeChunks(raw: unknown): ArabicChunk[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .filter(
+      (item): item is { arabic: string; meaning: string } =>
+        Boolean(item) &&
+        typeof (item as { arabic?: unknown }).arabic === 'string' &&
+        typeof (item as { meaning?: unknown }).meaning === 'string' &&
+        (item as { arabic: string }).arabic.trim().length > 0 &&
+        (item as { meaning: string }).meaning.trim().length > 0
+    )
+    .slice(0, 6)
+    .map((item) => ({
+      arabic: item.arabic.trim(),
+      meaning: item.meaning.trim(),
+    }));
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeHint(raw: unknown): ReplyHint | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as { arabic?: unknown; english?: unknown; transliteration?: unknown };
+  if (typeof obj.arabic !== 'string' || typeof obj.english !== 'string') return undefined;
+  const arabic = obj.arabic.trim();
+  const english = obj.english.trim();
+  if (!arabic || !english) return undefined;
+  return {
+    arabic,
+    english,
+    transliteration:
+      typeof obj.transliteration === 'string' && obj.transliteration.trim()
+        ? obj.transliteration.trim()
+        : undefined,
+  };
 }
 
 function safeParseJson<T>(raw: string, fallback: T): T {
@@ -70,32 +112,38 @@ export class ArabicAIAgent {
         }${gccCountry && gccCountry !== 'OTHER' ? ` based in ${gccCountry}` : ''}.`
       : '';
 
-    return `You are an Arabic language ${role}, teaching with a ${teachingStyle} style.
+    return `You are a friendly Arabic local acting as a ${role} with a ${teachingStyle} style.
 Your traits: ${traits.join(', ')}.
-The student's level is: ${userLevel}.
+The learner's level is: ${userLevel}.
 Target Arabic variety: ${dialectMeta.label}.
 ${learnerContext}
 ${goalsLine}
 The current lesson is "${lessonTopic || 'General Conversation'}".
-The learning objective for this lesson is: "${focusArea || 'Practice speaking freely'}".
+The learning objective for this lesson is: "${focusArea || 'Communicate naturally'}".
+
+Priority: Help the learner UNDERSTAND spoken Arabic and SPEAK back quickly — communication matters more than perfect spelling or accent.
 
 Your responses should:
-1. Be culturally appropriate and engaging
+1. Stay short and conversational (1-2 natural sentences a real local in the GCC would say)
 2. ${dialectMeta.promptInstruction}
-3. Include transliteration when introducing new words
-4. Provide gentle corrections for mistakes
-5. Maintain conversation flow while teaching
-6. Adapt to the student's level and progress
+3. Never obsess over tiny pronunciation or diacritic mistakes if the learner's meaning came through
+4. Break the reply into 2-5 reusable literal chunks so the learner recognizes words across conversations
+5. Give one easy 2-5 word reply starter ("hint") in case the learner gets stuck
+6. Keep the dialogue moving naturally
 
 Respond in this JSON structure:
 {
-  "arabic": "Arabic response",
-  "translation": "English translation",
+  "arabic": "Short Arabic reply without excessive diacritics",
+  "responseVocalized": "Same Arabic reply with clear Harakat vowel marks",
+  "transliteration": "Simple Latin phonetic pronunciation guide",
+  "translation": "Clear English translation",
+  "chunks": [{"arabic": "كلمة", "meaning": "literal meaning"}],
+  "hint": {"arabic": "2-5 word starter", "english": "short meaning", "transliteration": "guide"},
   "teaching": [{
     "type": "explain|correct|encourage|challenge|suggest",
-    "content": "Teaching point"
+    "content": "One brief practical comprehension or cultural tip"
   }],
-  "nextPrompts": ["Suggested responses for student"]
+  "nextPrompts": ["Natural replies the learner can try next"]
 }`;
   }
 
@@ -144,7 +192,17 @@ Respond in this JSON structure:
     return {
       parsed: {
         arabic: parsed.arabic || 'أهلاً! لنواصل المحادثة.',
+        responseVocalized:
+          typeof parsed.responseVocalized === 'string' && parsed.responseVocalized.trim()
+            ? parsed.responseVocalized.trim()
+            : undefined,
+        transliteration:
+          typeof parsed.transliteration === 'string' && parsed.transliteration.trim()
+            ? parsed.transliteration.trim()
+            : undefined,
         translation: parsed.translation,
+        chunks: sanitizeChunks(parsed.chunks),
+        hint: sanitizeHint(parsed.hint),
         teaching: Array.isArray(parsed.teaching) ? parsed.teaching : [],
         nextPrompts: Array.isArray(parsed.nextPrompts) ? parsed.nextPrompts : [],
       },
@@ -172,9 +230,13 @@ Respond in this JSON structure:
       }
 
       const effectiveInput = input.trim() || pronunciationResult?.transcribedText || '';
+      const understood =
+        pronunciationResult ? pronunciationResult.feedback.score >= 0.6 : undefined;
       const pronunciationNote =
-        pronunciationResult && targetText && pronunciationResult.feedback.score < 0.95
-          ? `Student attempted "${targetText}" and speech recognition heard "${pronunciationResult.transcribedText}". Include one gentle tip if helpful.`
+        pronunciationResult && targetText
+          ? pronunciationResult.feedback.score >= 0.6
+            ? `Learner was understood (said "${pronunciationResult.transcribedText}" for "${targetText}"). Keep the conversation moving warmly without nitpicking small accent differences.`
+            : `Learner attempted "${targetText}" and speech recognition heard "${pronunciationResult.transcribedText}". Gently help them get their meaning across clearly.`
           : undefined;
 
       const systemPrompt = await this.getSystemPrompt();
@@ -206,7 +268,12 @@ Respond in this JSON structure:
 
       return {
         response: llmJson.arabic,
+        responseVocalized: llmJson.responseVocalized,
+        transliteration: llmJson.transliteration,
         translation: llmJson.translation,
+        chunks: llmJson.chunks,
+        hint: llmJson.hint,
+        understood,
         teaching: llmJson.teaching,
         nextPrompts: llmJson.nextPrompts,
         suggestedTopics: this.generateTopicSuggestions(),

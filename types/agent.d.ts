@@ -101,10 +101,26 @@ export interface AIQuotaStatus {
   limit: number;
 }
 
+export interface ArabicChunk {
+  arabic: string;
+  meaning: string;
+}
+
+export interface ReplyHint {
+  arabic: string;
+  english: string;
+  transliteration?: string;
+}
+
 // Response from the AI agent API
 export interface AgentResponse {
   response: string;
+  responseVocalized?: string;
+  transliteration?: string;
   translation?: string;
+  chunks?: ArabicChunk[];
+  hint?: ReplyHint;
+  understood?: boolean;
   teaching: TeachingAction[];
   nextPrompts?: string[];
   suggestedTopics?: string[];

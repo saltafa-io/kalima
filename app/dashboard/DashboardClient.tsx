@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { getCountryMeta, getDialectMeta } from '@/lib/services/profileService';
 import type { ArabicDialect, GCCCountry, UserTrack } from '@/types/agent';
-import { PlayCircle, PlusCircle, Flame, History, BookOpen, Settings, Sparkles } from 'lucide-react';
+import { PlayCircle, PlusCircle, Flame, History, BookOpen, Settings, Sparkles, Headphones, ArrowRight } from 'lucide-react';
 
 export interface RecentLesson {
   title: string;
@@ -203,6 +203,30 @@ export default function DashboardClient({
             </ul>
           </div>
         </div>
+
+        {/* Listening Quiz Quick Launch */}
+        <Link
+          href="/listen"
+          className="surface-card rounded-3xl p-5 sm:p-6 flex items-center justify-between gap-4 hover:border-[var(--accent-border)] transition-colors group"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
+              <Headphones className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--ink-primary)]">
+                10-Clip Listening Quiz
+              </h2>
+              <p className="text-sm text-[var(--ink-secondary)] truncate">
+                Train your ear on real GCC &amp; Omani phrases — instant audio, zero quota.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-4 py-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)] text-sm font-semibold shrink-0 group-hover:bg-[var(--bg-subtle)] transition-colors">
+            <span className="hidden sm:inline">Start</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </Link>
 
         {/* Active Curricula */}
         <section className="space-y-4">
