@@ -92,7 +92,7 @@ describe('buildDashboardMissionQueue', () => {
     );
 
     expect(queue.completedCount).toBe(1);
-    expect(queue.totalCount).toBe(5);
+    expect(queue.totalCount).toBe(9);
     expect(queue.nextMissions.map((m) => m.id)).toEqual(['dubai-taxi', 'muttrah-souq']);
   });
 });

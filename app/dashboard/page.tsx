@@ -7,6 +7,10 @@ import {
   buildDashboardMissionQueue,
   getDueListeningQueue,
 } from '@/lib/services/listeningReviewService';
+import {
+  buildSevenDayActivity,
+  getRecentActivityTimestamps,
+} from '@/lib/services/activityStrip';
 import DashboardClient, { DashboardData, RecentLesson } from './DashboardClient';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +23,7 @@ export default async function DashboardPage() {
     redirect('/auth');
   }
 
-  const [dashboardResult, activityResult, profileResult, dueQueue, missionProgress] =
+  const [dashboardResult, activityResult, profileResult, dueQueue, missionProgress, activityTimestamps] =
     await Promise.all([
       supabase.rpc('get_user_dashboard_data'),
       supabase.rpc('get_user_activity_stats', { p_user_id: authData.user.id }),
@@ -34,6 +38,10 @@ export default async function DashboardPage() {
       listUserMissionProgress(supabase, authData.user.id).catch((err) => {
         console.warn('Could not load mission progress on dashboard:', err);
         return [];
+      }),
+      getRecentActivityTimestamps(supabase, authData.user.id).catch((err) => {
+        console.warn('Could not load 7-day activity timestamps:', err);
+        return [] as string[];
       }),
     ]);
 
@@ -67,12 +75,17 @@ export default async function DashboardPage() {
   const recentActivity: RecentLesson[] = activityData?.[0]?.recent_lessons || [];
   const profile = profileResult?.profile;
   const missionQueue = buildDashboardMissionQueue(missionProgress, 2);
+  const weekActivity = buildSevenDayActivity(
+    activityTimestamps,
+    profile?.timezone || 'Asia/Dubai'
+  );
 
   return (
     <DashboardClient
       initialDashboardData={enrichedData}
       initialUserName={profile?.name || ''}
       initialStreak={streak}
+      initialWeekActivity={weekActivity}
       initialRecentActivity={recentActivity}
       initialProfileContext={
         profile

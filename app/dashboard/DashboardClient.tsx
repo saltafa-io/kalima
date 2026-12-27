@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getCountryMeta, getDialectMeta } from '@/lib/services/profileService';
 import type { ArabicDialect, GCCCountry, UserTrack } from '@/types/agent';
 import type { DueListeningReviewItem } from '@/lib/services/listeningReviewService';
+import type { ActivityDayCell } from '@/lib/services/activityStrip';
 import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
 import { PlayCircle, PlusCircle, Flame, History, BookOpen, Settings, Sparkles, Headphones, MessageCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 
@@ -44,6 +45,7 @@ interface DashboardClientProps {
   initialDashboardData: DashboardData[];
   initialUserName: string;
   initialStreak: number;
+  initialWeekActivity?: ActivityDayCell[];
   initialRecentActivity: RecentLesson[];
   initialProfileContext?: DashboardProfileContext;
   initialReviewQueue?: {
@@ -79,10 +81,11 @@ export default function DashboardClient({
   initialDashboardData,
   initialUserName,
   initialStreak,
+  initialWeekActivity = [],
   initialRecentActivity,
   initialProfileContext,
   initialReviewQueue = { items: [], totalDue: 0 },
-  initialMissionQueue = { nextMissions: [], completedCount: 0, totalCount: 5 },
+  initialMissionQueue = { nextMissions: [], completedCount: 0, totalCount: 9 },
 }: DashboardClientProps) {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
@@ -209,21 +212,56 @@ export default function DashboardClient({
 
         {/* Streak & Recent Activity */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="surface-card p-6 rounded-3xl flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] flex items-center justify-center shrink-0">
-              <Flame className="w-6 h-6" aria-hidden="true" />
+          <div className="surface-card p-6 rounded-3xl space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--accent-secondary-soft)] text-[var(--accent-secondary-ink)] border border-[var(--accent-secondary-border)] flex items-center justify-center shrink-0">
+                <Flame className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                  Current Streak
+                </p>
+                <p className="text-2xl font-bold text-[var(--ink-primary)] tabular-nums mt-0.5">
+                  {initialStreak} {initialStreak === 1 ? 'Day' : 'Days'}
+                </p>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  Midnight reset: {activeTimezone}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                Current Streak
-              </p>
-              <p className="text-2xl font-bold text-[var(--ink-primary)] tabular-nums mt-0.5">
-                {initialStreak} {initialStreak === 1 ? 'Day' : 'Days'}
-              </p>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                Midnight reset: {activeTimezone}
-              </p>
-            </div>
+
+            {initialWeekActivity.length > 0 && (
+              <div className="pt-3 border-t border-[var(--border-default)] space-y-2">
+                <div className="flex items-center justify-between text-xs text-[var(--ink-muted)] tabular-nums">
+                  <span>Last 7 days</span>
+                  <span>
+                    {initialWeekActivity.filter((d) => d.active).length} / 7 active
+                  </span>
+                </div>
+                <div
+                  className="grid grid-cols-7 gap-1.5"
+                  aria-label="7-day activity"
+                >
+                  {initialWeekActivity.map((day) => (
+                    <div
+                      key={day.dayKey}
+                      className="flex flex-col items-center gap-1"
+                      title={`${day.dayKey}: ${day.active ? 'Practiced' : 'No activity'}`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold border transition-colors ${
+                          day.active
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                            : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)] border-[var(--border-default)]'
+                        } ${day.isToday ? 'ring-2 ring-[var(--accent-secondary)]/60 ring-offset-1 ring-offset-[var(--bg-surface)]' : ''}`}
+                      >
+                        {day.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="surface-card p-6 rounded-3xl space-y-3">
@@ -336,7 +374,7 @@ export default function DashboardClient({
                     <h3 className="text-base font-bold text-[var(--ink-primary)]">
                       {initialMissionQueue.nextMissions.length > 0
                         ? 'Next Roleplay Mission'
-                        : 'All 5 missions completed!'}
+                        : `All ${initialMissionQueue.totalCount} missions completed!`}
                     </h3>
                     <p className="text-xs text-[var(--ink-secondary)]">
                       {initialMissionQueue.nextMissions.length > 0

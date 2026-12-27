@@ -12,10 +12,10 @@ describe('roleplay missions catalog', () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = originalUrl;
   });
 
-  it('defines 5 distinct missions with unique voices and 3 steps each', () => {
-    expect(ROLEPLAY_MISSIONS).toHaveLength(5);
+  it('defines 9 distinct missions covering all 6 allow-listed voices and 3 steps each', () => {
+    expect(ROLEPLAY_MISSIONS).toHaveLength(9);
     const voices = new Set(ROLEPLAY_MISSIONS.map((m) => m.voice));
-    expect(voices.size).toBe(5);
+    expect(voices.size).toBe(6);
     for (const mission of ROLEPLAY_MISSIONS) {
       expect(mission.steps).toHaveLength(3);
       expect(mission.opener.chunks.length).toBeGreaterThanOrEqual(2);

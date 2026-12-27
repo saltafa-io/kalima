@@ -80,6 +80,7 @@ export default function SettingsClient({
 
   const [saving, setSaving] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2>(1);
   const [error, setError] = useState<string | null>(loadError || null);
   const [warning, setWarning] = useState<string | null>(
     dialectColumnAvailable
@@ -191,6 +192,20 @@ export default function SettingsClient({
   };
 
   const showOnboardingBanner = isOnboarding || !hasCompletedOnboarding;
+  const showStep1 = !isOnboarding || onboardingStep === 1;
+  const showStep2 = !isOnboarding || onboardingStep === 2;
+
+  const handleNextOnboardingStep = () => {
+    setError(null);
+    if (!name.trim()) {
+      setError('Please enter your display name.');
+      return;
+    }
+    setOnboardingStep(2);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
@@ -272,6 +287,23 @@ export default function SettingsClient({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
+            {isOnboarding && (
+              <div className="space-y-2" aria-label="Onboarding progress">
+                <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
+                  <span>Step {onboardingStep} of 2</span>
+                  <span>{onboardingStep === 1 ? 'About you' : 'Your plan'}</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                  <div
+                    className="h-2 rounded-full bg-[var(--accent-primary)] transition-[width] duration-300"
+                    style={{ width: onboardingStep === 1 ? '50%' : '100%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Step 1: Name, Track, Country & Spoken Dialect */}
+            <div className={showStep1 ? 'space-y-6' : 'hidden'}>
             {/* Name & Email */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -399,6 +431,10 @@ export default function SettingsClient({
               </div>
             </div>
 
+            </div>
+
+            {/* Step 2: Arabic Level, Goals & Theme */}
+            <div className={showStep2 ? 'space-y-6' : 'hidden'}>
             {/* Arabic Level */}
             <div>
               <span className="block text-sm font-semibold text-[var(--ink-secondary)] mb-2">
@@ -543,29 +579,58 @@ export default function SettingsClient({
               </div>
             </div>
 
+            </div>
+
             {/* Submit Actions */}
-            <div className="pt-3 flex items-center justify-end gap-3 border-t border-[var(--border-default)]">
-              {!isOnboarding && (
-                <button
-                  type="button"
-                  onClick={() => router.back()}
-                  disabled={saving}
-                  className="px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)] bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-full hover:border-[var(--border-strong)] transition-colors"
-                >
-                  Back
-                </button>
+            <div className="pt-3 flex items-center justify-between sm:justify-end gap-3 border-t border-[var(--border-default)]">
+              {isOnboarding ? (
+                onboardingStep === 1 ? (
+                  <button
+                    type="button"
+                    onClick={handleNextOnboardingStep}
+                    disabled={saving || skipping}
+                    className="w-full sm:w-auto px-6 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--accent-primary-ink)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] rounded-full transition-colors disabled:opacity-50"
+                  >
+                    Continue
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingStep(1)}
+                      disabled={saving}
+                      className="px-5 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--ink-primary)] bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-full hover:border-[var(--border-strong)] transition-colors"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving || skipping}
+                      className="flex-1 sm:flex-none px-6 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--accent-primary-ink)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] rounded-full transition-colors disabled:opacity-50"
+                    >
+                      {saving ? 'Saving…' : 'Save & Continue to Dashboard'}
+                    </button>
+                  </>
+                )
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => router.back()}
+                    disabled={saving}
+                    className="px-5 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--ink-primary)] bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-full hover:border-[var(--border-strong)] transition-colors"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving || skipping}
+                    className="px-6 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--accent-primary-ink)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] rounded-full transition-colors disabled:opacity-50"
+                  >
+                    {saving ? 'Saving…' : 'Save Changes'}
+                  </button>
+                </>
               )}
-              <button
-                type="submit"
-                disabled={saving || skipping}
-                className="px-6 py-2.5 min-h-[44px] text-sm font-semibold text-[var(--accent-primary-ink)] bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] rounded-full transition-colors disabled:opacity-50"
-              >
-                {saving
-                  ? 'Saving…'
-                  : isOnboarding
-                  ? 'Save & Continue to Dashboard'
-                  : 'Save Changes'}
-              </button>
             </div>
           </form>
         </div>

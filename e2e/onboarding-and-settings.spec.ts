@@ -21,8 +21,11 @@ test.describe('First-Time Onboarding & Profile Settings', () => {
     await page.getByLabel('Country & Streak Timezone').selectOption('OM');
     await expect(page.getByText('Daily streaks reset at midnight in Asia/Muscat (UTC+4).')).toBeVisible();
 
-    await page.getByRole('button', { name: /Intermediate/ }).click();
     await page.getByRole('button', { name: /Omani Arabic/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+    await expect(page.getByText('Step 2 of 2')).toBeVisible();
+    await page.getByRole('button', { name: /Intermediate/ }).click();
 
     await page.getByLabel('Learning Goals').fill('Order comfortably at Muttrah Souq');
     await page.getByRole('button', { name: 'Add' }).click();

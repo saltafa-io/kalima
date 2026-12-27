@@ -20,10 +20,26 @@ const notoArabic = Noto_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://kalima-five.vercel.app'
+  ),
   title: 'Kalima — Spoken Gulf & Omani Arabic for GCC Expats and Visitors',
   description:
     'Mobile-first spoken Gulf (Khaleeji) and Omani Arabic practice for GCC expats and visitors.',
   applicationName: 'Kalima',
+  openGraph: {
+    type: 'website',
+    siteName: 'Kalima',
+    title: 'Kalima — Speak Gulf & Omani Arabic with confidence',
+    description:
+      'Real taxi, café, clinic, and office Arabic for expats and visitors across the Gulf & Oman.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Kalima — Speak Gulf & Omani Arabic with confidence',
+    description:
+      'Real taxi, café, clinic, and office Arabic for expats and visitors across the Gulf & Oman.',
+  },
   appleWebApp: {
     capable: true,
     title: 'Kalima',

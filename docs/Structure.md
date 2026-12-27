@@ -44,6 +44,7 @@ kalima/
 │   ├── phase-c.spec.ts             # PWA manifest/SW/icons, POST /api/demo 400, 390px Build tab, and Today's Queue review flow.
 │   ├── phase-d-ux.spec.ts          # 3-Min Warmup flow, manifest shortcuts, persistent Harakat pref, opener English & chunk pills.
 │   ├── wave-1-ux.spec.ts           # /listen hydration check, branded 404, /curricula collapsible Filters, /demo reply scroll.
+│   ├── wave-2-and-phase-e.spec.ts  # OpenGraph PNG, 7-day strip, 9 missions (Lulwa), 10 builder frames & /learn Flashcards.
 │   └── navigation-and-signout.spec.ts # Sticky top bar, mobile bottom tab bar (390px) & sign-out flow.
 ├── app/
 │   ├── auth/
@@ -63,6 +64,7 @@ kalima/
 │   ├── error.tsx                   # Branded theme-aware route error boundary with Try Again recovery.
 │   ├── global-error.tsx            # Standalone root fatal error fallback matching offline.html styling.
 │   ├── not-found.tsx               # Branded theme-aware 404 page linking back to /dashboard and /.
+│   ├── opengraph-image.png         # Static 1200×630 social/WhatsApp share preview rendered with real Arabic typography.
 │   ├── learn/
 │   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.
@@ -106,9 +108,11 @@ kalima/
 │   │   ├── ArabicChunkPills.tsx    # Interactive tappable chunk pills (free instant browser TTS, zero Orpheus quota).
 │   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, tappable chunks, tap-to-peek English).
 │   ├── feedback/PronunciationFeedback.tsx # Calm Understood! status pill with collapsible Details score panel.
+│   ├── learn/
+│   │   └── LessonFlashcards.tsx    # Zero-quota Hear → Guess → Flip card deck inside /learn.
 │   ├── practice/
-│   │   ├── MissionClient.tsx       # 5 multi-voice 3-step GCC roleplay missions with live checklist & DB saves.
-│   │   └── SentenceBuilder.tsx     # 6-frame Lego-block builder with live Gulf↔Omani swap & mission handoff.
+│   │   ├── MissionClient.tsx       # 9 multi-voice 3-step GCC roleplay missions with live checklist & DB saves.
+│   │   └── SentenceBuilder.tsx     # 10-frame Lego-block builder with live Gulf↔Omani swap & mission handoff.
 │   ├── pwa/
 │   │   ├── OfflineAudioCard.tsx    # On-demand offline audio downloader, progress bar & install hint.
 │   │   └── ServiceWorkerRegister.tsx # Registers /sw.js outside NEXT_PUBLIC_AI_MODE=mock.
@@ -128,9 +132,9 @@ kalima/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
 │   ├── content/
-│   │   ├── missions.ts             # 5 trusted server-side GCC/Omani 3-step roleplay missions & opener URL helper.
+│   │   ├── missions.ts             # 9 trusted server-side GCC/Omani 3-step roleplay missions (6 voices) & opener URL helper.
 │   │   ├── missions.test.ts        # Unit tests for mission catalog & mock step completion heuristic.
-│   │   ├── sentenceFrames.ts       # 6 reusable Gulf/Omani Lego-block sentence frames & builder helper.
+│   │   ├── sentenceFrames.ts       # 10 reusable Gulf/Omani Lego-block sentence frames & builder helper.
 │   │   └── sentenceFrames.test.ts  # Unit tests for sentence frame swaps & chunk output.
 │   ├── hooks/
 │   │   ├── useLearningPrefs.ts     # SSR-safe localStorage hook (showHarakat, showTransliteration, autoPlayQuiz, autoHearBuilder).
@@ -139,6 +143,8 @@ kalima/
 │   │   ├── offlineAudio.ts         # Cache API helpers (kalima-audio-v1) for deduplicated WAV pre-caching & clearing.
 │   │   └── offlineAudio.test.ts    # Unit tests for offline audio URL filtering and progress math.
 │   ├── services/
+│   │   ├── activityStrip.ts        # Timezone-aware 7-day activity strip helper & flat-query loader.
+│   │   ├── activityStrip.test.ts   # Unit tests for GCC timezone 7-day activity window.
 │   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, getActiveListeningPool, and getNextLesson helpers.

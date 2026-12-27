@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
+import LessonFlashcards from '@/components/learn/LessonFlashcards';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
 import {
   getDialectMeta,
@@ -110,6 +111,7 @@ export default function LearnClient({
   const showTransliteration = prefs.showTransliteration;
   const [showEnglish, setShowEnglish] = useState(true);
   const [showHint, setShowHint] = useState(false);
+  const [mode, setMode] = useState<'practice' | 'flashcards'>('practice');
 
   const [practicedTurnCount, setPracticedTurnCount] = useState(() => initialTurns.length);
   const [sessionScores, setSessionScores] = useState<number[]>(() =>
@@ -490,6 +492,54 @@ export default function LearnClient({
           </div>
         </div>
 
+        {/* Practice vs Flashcards segmented mode toggle */}
+        <div
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-default)]"
+          role="tablist"
+          aria-label="Lesson mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'practice'}
+            onClick={() => setMode('practice')}
+            className={`py-2 px-3 min-h-[40px] rounded-full text-sm font-semibold transition-colors touch-manipulation ${
+              mode === 'practice'
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] shadow-xs'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            AI Practice
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'flashcards'}
+            onClick={() => setMode('flashcards')}
+            className={`py-2 px-3 min-h-[40px] rounded-full text-sm font-semibold transition-colors touch-manipulation ${
+              mode === 'flashcards'
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-default)] shadow-xs'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Flashcards
+          </button>
+        </div>
+
+        {mode === 'flashcards' ? (
+          <LessonFlashcards
+            items={items}
+            currentIndex={currentItemIndex}
+            showHarakat={showHarakat}
+            speechLang={activeSpeechLang}
+            onIndexChange={(idx) => setCurrentItemIndex(idx)}
+            onPracticeWithAI={(idx) => {
+              setCurrentItemIndex(idx);
+              setMode('practice');
+            }}
+          />
+        ) : (
+        <>
         {/* Active Prompt Card */}
         <div className="bg-[var(--bg-subtle)] border border-[var(--border-default)] rounded-2xl p-4 sm:p-6 text-center space-y-3">
           <p className="text-[2rem] sm:text-[2.65rem] text-[var(--ink-primary)] font-arabic font-semibold leading-[1.75]" dir="rtl">
@@ -789,6 +839,8 @@ export default function LearnClient({
             </button>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

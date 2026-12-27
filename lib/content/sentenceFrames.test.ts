@@ -1,10 +1,12 @@
+import { getMissionById } from './missions';
 import { buildFrameSentence, SENTENCE_FRAMES } from './sentenceFrames';
 
 describe('sentenceFrames builder', () => {
-  it('provides 6 core frames with 5 swappable slots each', () => {
-    expect(SENTENCE_FRAMES).toHaveLength(6);
+  it('provides 10 core frames with 5 swappable slots each linked to real missions', () => {
+    expect(SENTENCE_FRAMES).toHaveLength(10);
     for (const frame of SENTENCE_FRAMES) {
       expect(frame.slots.length).toBeGreaterThanOrEqual(5);
+      expect(getMissionById(frame.linkedMissionId)).not.toBeNull();
     }
   });
 

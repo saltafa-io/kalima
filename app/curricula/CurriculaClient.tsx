@@ -180,21 +180,27 @@ export default function CurriculaClient({
       {/* Compact Focus Strip + Collapsible Filters */}
       <div className="surface-card rounded-3xl p-3.5 sm:p-4 space-y-3">
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-            {FOCUS_FILTERS.map((filter) => (
-              <button
-                key={filter.value}
-                type="button"
-                onClick={() => setFocusFilter(filter.value)}
-                className={`px-3.5 py-2 min-h-[40px] text-sm font-semibold rounded-full border transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
-                  focusFilter === filter.value
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {filter.label}
-              </button>
-            ))}
+          <div className="relative flex-1 min-w-0">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 pr-6 [scrollbar-width:none]">
+              {FOCUS_FILTERS.map((filter) => (
+                <button
+                  key={filter.value}
+                  type="button"
+                  onClick={() => setFocusFilter(filter.value)}
+                  className={`px-3.5 py-2 min-h-[40px] text-sm font-semibold rounded-full border transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
+                    focusFilter === filter.value
+                      ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-ink)] border-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-default)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--bg-surface)] to-transparent"
+            />
           </div>
 
           <button

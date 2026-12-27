@@ -104,7 +104,7 @@ test.describe('Phase C (PWA, Smart Today Queue) & Item 3 Polish', () => {
     // Visit /dashboard and check Today's Queue + mission handoff + offline audio card
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: "Today's Queue" })).toBeVisible();
-    await expect(page.getByText('0 / 5 missions done')).toBeVisible();
+    await expect(page.getByText('0 / 9 missions done')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Offline Audio Cache' })).toBeVisible();
 
     const overflow = await page.evaluate(
