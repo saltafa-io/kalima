@@ -4,8 +4,10 @@ import {
   buildWavFromPcm16,
   generateResponse,
   hasLiveAIProvider,
+  normalizeWavBuffer,
   resolveLLMProvider,
   resolveSTTProvider,
+  sanitizeTextForTts,
   synthesizeArabicSpeech,
   transcribeAudio,
 } from './providers';
@@ -199,6 +201,46 @@ describe('AI providers router ($0 Gemini + Groq + mock)', () => {
     expect(body.get('model')).toBe('whisper-large-v3-turbo');
     expect(body.get('language')).toBe('ar');
     expect((body.get('file') as File).name).toBe('recording.mp4');
+  });
+
+  it('strips tatweel and dagger alif artifacts before TTS synthesis', () => {
+    expect(sanitizeTextForTts('هَيْن الْـمَطْعَم؟  بَغَيْتْ هٰذَا')).toBe('هَيْن الْمَطْعَم؟ بَغَيْتْ هَذَا');
+  });
+
+  it('repairs streaming 0xFFFFFFFF RIFF and data chunk sizes on WAV headers (with LIST metadata)', () => {
+    const header = Buffer.alloc(12);
+    header.write('RIFF', 0);
+    header.writeUInt32LE(0xffffffff, 4);
+    header.write('WAVE', 8);
+
+    const fmt = Buffer.alloc(24);
+    fmt.write('fmt ', 0);
+    fmt.writeUInt32LE(16, 4);
+    fmt.writeUInt16LE(1, 8);
+    fmt.writeUInt16LE(1, 10);
+    fmt.writeUInt32LE(24000, 12);
+    fmt.writeUInt32LE(48000, 16);
+    fmt.writeUInt16LE(2, 20);
+    fmt.writeUInt16LE(16, 22);
+
+    const listPayload = Buffer.from('INFOISFT\x04\x00\x00\x00test', 'latin1');
+    const list = Buffer.alloc(8 + listPayload.length);
+    list.write('LIST', 0);
+    list.writeUInt32LE(listPayload.length, 4);
+    listPayload.copy(list, 8);
+
+    const pcm = Buffer.alloc(400, 1);
+    const dataHeader = Buffer.alloc(8);
+    dataHeader.write('data', 0);
+    dataHeader.writeUInt32LE(0xffffffff, 4);
+
+    const broken = Buffer.concat([header, fmt, list, dataHeader, pcm]);
+    const repaired = normalizeWavBuffer(broken);
+
+    expect(repaired.readUInt32LE(4)).toBe(broken.length - 8);
+    const dataOffset = 12 + 24 + list.length;
+    expect(repaired.toString('ascii', dataOffset, dataOffset + 4)).toBe('data');
+    expect(repaired.readUInt32LE(dataOffset + 4)).toBe(pcm.length);
   });
 
   it('builds a valid RIFF WAV header from PCM16 audio and falls over from Groq Orpheus to Gemini TTS', async () => {

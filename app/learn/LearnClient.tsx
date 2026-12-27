@@ -495,6 +495,7 @@ export default function LearnClient({
               audioUrl={currentItem.audio_url}
               lang={activeSpeechLang}
               label="Listen"
+              showSlowToggle
             />
             {currentItem.content_arabic_vocalized && (
               <button

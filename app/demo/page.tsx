@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import type { AgentResponse, TeachingAction } from '@/types/agent';
 import { DEMO_SCENARIOS, type DemoScenario } from '@/lib/ai/demoResponder';
+import { getPresetAudioUrl } from '@/lib/ai/speechPresets';
 import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import PronunciationFeedback from '@/components/feedback/PronunciationFeedback';
@@ -161,9 +162,11 @@ export default function DemoPage() {
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <ArabicSpeakButton
                 text={selectedScenario.arabicVocalized}
+                audioUrl={getPresetAudioUrl(selectedScenario.id)}
                 presetId={selectedScenario.id}
                 lang={selectedScenario.speechLang}
                 label="Listen"
+                showSlowToggle
               />
               <button
                 type="button"

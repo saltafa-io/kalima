@@ -356,6 +356,53 @@ export function hasLiveTTS(): boolean {
   );
 }
 
+export function sanitizeTextForTts(text: string): string {
+  return text
+    .replace(/\u0640/g, '') // Remove tatweel/kashida (e.g. الْـمَطْعَم -> الْمَطْعَم)
+    .replace(/\u064E?\u0670/g, '\u064E') // Replace dagger alif with clean fatha (هٰذَا -> هَذَا)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeWavBuffer(wavBuffer: Buffer): Buffer {
+  if (
+    wavBuffer.length < 44 ||
+    wavBuffer.toString('ascii', 0, 4) !== 'RIFF' ||
+    wavBuffer.toString('ascii', 8, 12) !== 'WAVE'
+  ) {
+    return wavBuffer;
+  }
+
+  const out = Buffer.from(wavBuffer);
+  const expectedRiffSize = out.length - 8;
+  const currentRiffSize = out.readUInt32LE(4);
+  if (currentRiffSize === 0xffffffff || currentRiffSize !== expectedRiffSize) {
+    out.writeUInt32LE(expectedRiffSize, 4);
+  }
+
+  let offset = 12;
+  while (offset + 8 <= out.length) {
+    const chunkId = out.toString('ascii', offset, offset + 4);
+    const chunkSize = out.readUInt32LE(offset + 4);
+
+    if (chunkId === 'data') {
+      const remaining = out.length - (offset + 8);
+      if (chunkSize === 0xffffffff || chunkSize > remaining) {
+        out.writeUInt32LE(remaining, offset + 4);
+      }
+      break;
+    }
+
+    if (chunkSize === 0xffffffff) {
+      break;
+    }
+    const paddedSize = chunkSize + (chunkSize % 2);
+    offset += 8 + paddedSize;
+  }
+
+  return out;
+}
+
 export function buildWavFromPcm16(
   pcmBuffer: Buffer,
   sampleRate: number = 24000,
@@ -414,9 +461,11 @@ async function synthesizeWithGroqOrpheus(text: string): Promise<{ buffer: Buffer
   }
 
   const arrayBuffer = await response.arrayBuffer();
+  const contentType = response.headers.get('content-type') || 'audio/wav';
+  const rawBuffer = Buffer.from(arrayBuffer);
   return {
-    buffer: Buffer.from(arrayBuffer),
-    contentType: response.headers.get('content-type') || 'audio/wav',
+    buffer: contentType.toLowerCase().includes('wav') ? normalizeWavBuffer(rawBuffer) : rawBuffer,
+    contentType,
   };
 }
 
@@ -501,9 +550,10 @@ async function synthesizeWithGeminiTts(text: string): Promise<{ buffer: Buffer; 
       };
     }
 
+    const normalizedMime = mimeType.split(';')[0] || 'audio/wav';
     return {
-      buffer: rawBuffer,
-      contentType: mimeType.split(';')[0] || 'audio/wav',
+      buffer: normalizedMime.includes('wav') ? normalizeWavBuffer(rawBuffer) : rawBuffer,
+      contentType: normalizedMime,
     };
   }
 
@@ -523,7 +573,7 @@ export async function synthesizeArabicSpeech(
     throw new Error('Speech synthesis is disabled in mock AI mode');
   }
 
-  const trimmed = text.trim();
+  const trimmed = sanitizeTextForTts(text);
   if (!trimmed) {
     throw new Error('Text is required for speech synthesis');
   }

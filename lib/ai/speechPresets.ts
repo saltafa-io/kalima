@@ -154,3 +154,13 @@ const ALL_PRESETS_MAP = new Map<string, ShowcaseSpeechPreset>(
 export function getShowcaseSpeechPreset(id: string): ShowcaseSpeechPreset | null {
   return ALL_PRESETS_MAP.get(id) || null;
 }
+
+export function getPresetAudioUrl(id: string): string | null {
+  const preset = ALL_PRESETS_MAP.get(id);
+  if (!preset) return null;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/+$/, '');
+  if (!supabaseUrl || !supabaseUrl.startsWith('https://') || supabaseUrl.includes('example.supabase.co')) {
+    return null;
+  }
+  return `${supabaseUrl}/storage/v1/object/public/lesson-audio/presets/${encodeURIComponent(preset.id)}.wav`;
+}

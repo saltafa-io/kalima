@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
-import { LANDING_SHOWCASE_PRESETS } from '@/lib/ai/speechPresets';
+import { LANDING_SHOWCASE_PRESETS, getPresetAudioUrl } from '@/lib/ai/speechPresets';
 
 const STARTER_TRACKS = [
   {
@@ -273,9 +273,11 @@ export default function LandingPage() {
                   <div className="pt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-default)]">
                     <ArabicSpeakButton
                       text={activePhrase.arabicVocalized}
+                      audioUrl={getPresetAudioUrl(activePhrase.id)}
                       presetId={activePhrase.id}
                       lang={activePhrase.speechLang}
                       label="Listen"
+                      showSlowToggle
                     />
                     <Link
                       href="/demo"
