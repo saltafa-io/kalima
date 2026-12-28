@@ -19,7 +19,7 @@ test.describe('Phase C (PWA, Smart Today Queue) & Item 3 Polish', () => {
       icons?: Array<{ src: string; sizes: string }>;
     };
     expect(manifest.name).toContain('Kalima');
-    expect(manifest.start_url).toBe('/');
+    expect(manifest.start_url).toBe('/dashboard');
     expect(manifest.display).toBe('standalone');
     expect(Array.isArray(manifest.icons) && manifest.icons.length >= 3).toBe(true);
 

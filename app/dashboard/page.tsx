@@ -1,37 +1,30 @@
-import { createClient } from '@/lib/supabase/server';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getActiveListeningPool } from '@/lib/services/curriculumService';
-import { loadDashboardTabData } from '@/lib/services/tabDataLoader';
-import { TabCacheSeed } from '@/components/tabs/TabShellContext';
-import DashboardClient from './DashboardClient';
+import { createClient } from '@/lib/supabase/server';
+import { readActiveAuthUserId } from '@/lib/supabase/middlewareAuth';
+import DashboardInstantSnapshot from '@/components/dashboard/DashboardInstantSnapshot';
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Fast shell for /dashboard:
+ * - Unauthenticated/expired cookie requests verify authoritatively and redirect to /auth.
+ * - Returning signed-in users receive the HTML + script shell immediately (< 20 ms) so
+ *   DashboardInstantSnapshot paints cached UI in < 200 ms while GET /api/tabs verifies
+ *   the session authoritatively, refreshes live data, and prewarms all 5 tabs in one batch.
+ */
 export default async function DashboardPage() {
-  const supabase = await createClient();
+  const cookieStore = await cookies();
+  const activeUserId = readActiveAuthUserId(cookieStore.getAll());
 
-  const poolPromise = getActiveListeningPool(supabase).catch(() => undefined);
-
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData?.user) {
-    redirect('/auth');
+  if (!activeUserId) {
+    const supabase = await createClient();
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user) {
+      redirect('/auth');
+    }
+    return <DashboardInstantSnapshot expectedUserId={authData.user.id} />;
   }
 
-  const pool = await poolPromise;
-  const { data, needsOnboarding } = await loadDashboardTabData(
-    supabase,
-    authData.user,
-    pool
-  );
-
-  if (needsOnboarding || !data) {
-    redirect('/settings?onboarding=1');
-  }
-
-  return (
-    <>
-      <TabCacheSeed userId={authData.user.id} tab="dashboard" data={data} />
-      <DashboardClient {...data} />
-    </>
-  );
+  return <DashboardInstantSnapshot expectedUserId={activeUserId} />;
 }

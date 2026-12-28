@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Kalima',
     description:
       'Mobile-first spoken Gulf (Khaleeji) and Omani Arabic practice with listening quizzes, sentence blocks, and roleplay missions.',
-    start_url: '/',
+    start_url: '/dashboard',
     scope: '/',
     display: 'standalone',
     background_color: '#faf7f2',

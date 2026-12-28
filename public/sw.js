@@ -57,6 +57,8 @@ function isNetworkOnlyRequest(url) {
       path.startsWith('/api/missions/') ||
       path.startsWith('/api/progress/') ||
       path.startsWith('/api/audio/') ||
+      path.startsWith('/api/tabs') ||
+      path.startsWith('/api/events') ||
       path.startsWith('/api/waitlist')
     ) {
       return true;
@@ -80,6 +82,7 @@ function isStaticShellAsset(url) {
   return (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/splash/') ||
     url.pathname === '/manifest.webmanifest'
   );
 }

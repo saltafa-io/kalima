@@ -15,6 +15,10 @@ import type { AuthChangeEvent } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { createTabCacheStore, type TabCacheStore } from '@/lib/tabs/tabCacheStore';
 import {
+  clearDashboardSnapshot,
+  writeDashboardSnapshot,
+} from '@/lib/tabs/dashboardSnapshot';
+import {
   getTabKeyFromPathname,
   TAB_PATHS,
   type CurriculaTabData,
@@ -47,6 +51,11 @@ interface TabShellContextValue {
     data: TabDataMap[K],
     options?: { needsOnboarding?: boolean }
   ) => void;
+  applyBootstrap: (
+    payload: TabBootstrapResponse,
+    expectedVersions?: Partial<Record<TabKey, number>>
+  ) => void;
+  snapshotVersions: (userId: string) => Record<TabKey, number>;
   navigateToTab: (tab: TabKey, href: string) => boolean;
   invalidateTabs: (tabs: readonly TabKey[]) => void;
   clearTabCache: () => void;
@@ -90,6 +99,7 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
   const clearTabCache = useCallback(() => {
     abortAllRequests();
     storeRef.current.clear();
+    clearDashboardSnapshot();
     needsOnboardingRef.current = false;
     prewarmedUserRef.current = null;
     setOverlay(null);
@@ -101,6 +111,9 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
 
   const invalidateTabs = useCallback((tabs: readonly TabKey[]) => {
     storeRef.current.invalidateTabs(tabs);
+    if (tabs.includes('dashboard')) {
+      clearDashboardSnapshot();
+    }
     for (const tab of tabs) {
       const controller = tabAbortRefs.current.get(tab);
       if (controller) {
@@ -145,6 +158,10 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
           expectedVersions
         );
         if (updated.length > 0) {
+          if (updated.includes('dashboard')) {
+            const latestDash = storeRef.current.getEntry(userId, 'dashboard');
+            if (latestDash) writeDashboardSnapshot(userId, latestDash.data);
+          }
           setOverlay((prev) => {
             if (!prev || prev.userId !== userId) return prev;
             if (!isLiveRefreshSafeTab(prev.tab) || !updated.includes(prev.tab)) return prev;
@@ -208,6 +225,9 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
             nextData as TabDataMap[typeof tab],
             expectedVersion
           );
+          if (applied && tab === 'dashboard') {
+            writeDashboardSnapshot(userId, nextData as DashboardTabData);
+          }
           if (applied && isLiveRefreshSafeTab(tab)) {
             setOverlay((prev) =>
               prev && prev.userId === userId && prev.tab === tab
@@ -228,6 +248,54 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
     [clearTabCache]
   );
 
+  const applyBootstrap = useCallback(
+    (
+      payload: TabBootstrapResponse,
+      expectedVersions?: Partial<Record<TabKey, number>>
+    ) => {
+      if (!payload.userId) return;
+      if (storeRef.current.getOwner() && storeRef.current.getOwner() !== payload.userId) {
+        clearTabCache();
+      }
+      storeRef.current.ensureOwner(payload.userId);
+      if (payload.needsOnboarding) {
+        needsOnboardingRef.current = true;
+        return;
+      }
+      needsOnboardingRef.current = false;
+      prewarmedUserRef.current = payload.userId;
+
+      if (expectedVersions) {
+        const updated = storeRef.current.seedManyIfVersionsMatch(
+          payload.userId,
+          payload.tabs,
+          expectedVersions
+        );
+        if (updated.includes('dashboard')) {
+          const latestDash = storeRef.current.getEntry(payload.userId, 'dashboard');
+          if (latestDash) writeDashboardSnapshot(payload.userId, latestDash.data);
+        }
+        return;
+      }
+
+      for (const [tabKey, tabData] of Object.entries(payload.tabs) as Array<
+        [TabKey, TabDataMap[TabKey] | undefined]
+      >) {
+        if (tabData === undefined) continue;
+        storeRef.current.seedTab(payload.userId, tabKey, tabData);
+        if (tabKey === 'dashboard') {
+          writeDashboardSnapshot(payload.userId, tabData as DashboardTabData);
+        }
+      }
+    },
+    [clearTabCache]
+  );
+
+  const snapshotVersions = useCallback(
+    (userId: string) => storeRef.current.snapshotVersions(userId),
+    []
+  );
+
   const seedTab = useCallback(
     <K extends TabKey>(
       userId: string,
@@ -239,6 +307,9 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
         clearTabCache();
       }
       storeRef.current.seedTab(userId, tab, data);
+      if (tab === 'dashboard' && !options?.needsOnboarding) {
+        writeDashboardSnapshot(userId, data as DashboardTabData);
+      }
       if (options?.needsOnboarding !== undefined) {
         needsOnboardingRef.current = options.needsOnboarding;
       }
@@ -360,13 +431,24 @@ export function TabShellProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<TabShellContextValue>(
     () => ({
       seedTab,
+      applyBootstrap,
+      snapshotVersions,
       navigateToTab,
       invalidateTabs,
       clearTabCache,
       overlay,
       clearOverlay,
     }),
-    [clearOverlay, clearTabCache, invalidateTabs, navigateToTab, overlay, seedTab]
+    [
+      applyBootstrap,
+      clearOverlay,
+      clearTabCache,
+      invalidateTabs,
+      navigateToTab,
+      overlay,
+      seedTab,
+      snapshotVersions,
+    ]
   );
 
   return <TabShellContext.Provider value={value}>{children}</TabShellContext.Provider>;

@@ -29,8 +29,9 @@ kalima/
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
 ├── public/
-│   ├── sw.js                       # Zero-dependency service worker (cache-first lesson-audio WAVs, network-only APIs/auth).
+│   ├── sw.js                       # Zero-dependency service worker (cache-first lesson-audio WAVs + /splash/*, network-only APIs/auth).
 │   ├── offline.html                # Self-contained Warm Editorial offline fallback page.
+│   ├── splash/                     # 10 branded Warm Editorial iOS apple-touch-startup-image PNGs (SE through 16 Pro Max).
 │   └── icons/                      # Brand PNG icons (192, 512, maskable-512, apple-touch-icon 180).
 ├── e2e/
 │   ├── support/
@@ -63,7 +64,7 @@ kalima/
 │   ├── dashboard/
 │   │   ├── DashboardClient.tsx     # Client component for dashboard UI.
 │   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
-│   │   └── page.tsx                # Server component for fetching dashboard data & stats.
+│   │   └── page.tsx                # Fast /dashboard shell verifying auth cookie (redirects unauth -> /auth) & booting DashboardInstantSnapshot.
 │   ├── demo/page.tsx               # Unauthenticated interactive demo calling /api/demo.
 │   ├── error.tsx                   # Branded theme-aware route error boundary with Try Again recovery.
 │   ├── global-error.tsx            # Standalone root fatal error fallback matching offline.html styling.
@@ -118,6 +119,8 @@ kalima/
 │   ├── conversation/
 │   │   ├── ArabicChunkPills.tsx    # Interactive tappable chunk pills (free instant browser TTS, zero Orpheus quota).
 │   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, tappable chunks, tap-to-peek English).
+│   ├── dashboard/
+│   │   └── DashboardInstantSnapshot.tsx # Fast cold-launch loader painting verified localStorage snapshot & booting /api/tabs.
 │   ├── feedback/PronunciationFeedback.tsx # Calm Understood! status pill with collapsible Details score panel.
 │   ├── learn/
 │   │   └── LessonFlashcards.tsx    # Zero-quota Hear → Guess → Flip card deck inside /learn.
@@ -189,7 +192,9 @@ kalima/
 │   └── tabs/
 │       ├── tabTypes.ts             # Shared TabKey, exact route matchers & typed 5-tab payload contracts.
 │       ├── tabCacheStore.ts        # Pure user-scoped in-memory cache with TTL, dirty flags & version guards.
-│       └── tabCacheStore.test.ts   # Unit tests for tab cache isolation, staleness & stale-response guards.
+│       ├── tabCacheStore.test.ts   # Unit tests for tab cache isolation, staleness & stale-response guards.
+│       ├── dashboardSnapshot.ts    # User-scoped localStorage dashboard snapshot (24h TTL, cookie sub/exp check).
+│       └── dashboardSnapshot.test.ts # Unit tests for snapshot user matching, expiry & cookie chunk parsing.
 ├── types/
 │   ├── agent.d.ts
 │   ├── curriculum.d.ts
