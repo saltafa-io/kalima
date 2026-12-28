@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
+import { trackEvent } from '@/lib/analytics/trackEvent';
 import type { LessonItem } from '@/types/curriculum';
 import { ArrowLeft, ArrowRight, MessageCircle, RotateCw } from 'lucide-react';
 
@@ -38,6 +39,16 @@ export default function LessonFlashcards({
     onIndexChange(nextIdx);
   };
 
+  const toggleFlip = () => {
+    setFlipped((prev) => {
+      const next = !prev;
+      if (next) {
+        trackEvent('flashcards_flipped', { itemId: item.id, index: currentIndex });
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
@@ -56,11 +67,11 @@ export default function LessonFlashcards({
           tabIndex={0}
           aria-pressed={flipped}
           aria-label={flipped ? 'Hide English meaning' : 'Flip card to reveal meaning'}
-          onClick={() => setFlipped((prev) => !prev)}
+          onClick={toggleFlip}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              setFlipped((prev) => !prev);
+              toggleFlip();
             }
           }}
           className="cursor-pointer space-y-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-2xl"
@@ -129,7 +140,7 @@ export default function LessonFlashcards({
 
         <button
           type="button"
-          onClick={() => setFlipped((prev) => !prev)}
+          onClick={toggleFlip}
           className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded-full bg-[var(--accent-secondary-soft)] border border-[var(--accent-secondary-border)] text-sm font-semibold text-[var(--accent-secondary-ink)] touch-manipulation"
         >
           <RotateCw className="w-4 h-4" aria-hidden="true" />

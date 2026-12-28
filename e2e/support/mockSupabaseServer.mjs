@@ -209,6 +209,7 @@ function createInitialState() {
     daily_usage_quotas: [],
     user_mission_progress: [],
     user_listening_reviews: [],
+    user_events: [],
     beta_waitlist: [],
     revokedTokens: new Set(),
   };
@@ -566,16 +567,20 @@ export function createMockSupabaseServer() {
           sendJson(res, 200, computeNextLessonForEnrollment(state, body.enrollment_id_param, auth.persona.id));
           return;
         }
-        if (rpcName === 'consume_ai_quota') {
+        if (rpcName === 'consume_ai_quota' || rpcName === 'consume_ai_quota_for_user') {
+          const targetUserId =
+            rpcName === 'consume_ai_quota_for_user' && typeof body.p_user_id === 'string'
+              ? body.p_user_id
+              : auth.persona.id;
           const today = new Date().toISOString().slice(0, 10);
           const hasAudio = Boolean(body.p_has_audio);
           const aiLimit = Math.min(Math.max(Number(body.p_max_ai_turns || 15), 1), 100);
           const sttLimit = Math.min(Math.max(Number(body.p_max_stt_turns || 15), 1), 100);
           let quotaRow = state.daily_usage_quotas.find(
-            (q) => q.user_id === auth.persona.id && q.quota_date === today
+            (q) => q.user_id === targetUserId && q.quota_date === today
           );
           if (!quotaRow) {
-            quotaRow = { user_id: auth.persona.id, quota_date: today, ai_turns: 0, stt_turns: 0 };
+            quotaRow = { user_id: targetUserId, quota_date: today, ai_turns: 0, stt_turns: 0 };
             state.daily_usage_quotas.push(quotaRow);
           }
           const allowed =
@@ -662,6 +667,7 @@ export function createMockSupabaseServer() {
           if (table === 'daily_usage_quotas') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_mission_progress') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_listening_reviews') scoped = rows.filter((r) => r.user_id === auth.persona.id);
+          if (table === 'user_events') scoped = rows.filter((r) => r.user_id === auth.persona.id);
           if (table === 'user_lesson_progress') {
             const ownedEnrollments = new Set(
               state.user_enrollments.filter((e) => e.user_id === auth.persona.id).map((e) => e.id)

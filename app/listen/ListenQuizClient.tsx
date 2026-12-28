@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ArabicSpeakButton, { playArabicImmediate } from '@/components/audio/ArabicSpeakButton';
 import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
+import { trackEvent } from '@/lib/analytics/trackEvent';
 import {
   buildListeningQuizRounds,
   DEFAULT_QUIZ_ROUND_COUNT,
@@ -146,6 +147,12 @@ export default function ListenQuizClient({
   const handleNext = useCallback(() => {
     if (roundIndex + 1 >= rounds.length) {
       setCompleted(true);
+      trackEvent(warmupModeActive ? 'warmup_completed' : 'listen_round_completed', {
+        totalRounds: rounds.length,
+        correct: totalCorrectCount,
+        firstListen: firstListenCorrectCount,
+        filter,
+      });
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -167,7 +174,7 @@ export default function ListenQuizClient({
         }
       );
     }
-  }, [autoPlay, roundIndex, rounds, speechLangForItem]);
+  }, [autoPlay, filter, firstListenCorrectCount, roundIndex, rounds, speechLangForItem, totalCorrectCount, warmupModeActive]);
 
   // Desktop keyboard shortcuts: 1-4 pick choice, R replay, Enter next
   useEffect(() => {

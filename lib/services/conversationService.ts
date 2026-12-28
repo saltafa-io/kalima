@@ -128,13 +128,25 @@ export async function getRemainingDailyQuota(
 export async function consumeDailyQuota(
   supabase: SupabaseClient,
   hasAudio: boolean,
-  limit: number = getDailyTurnLimit()
+  limit: number = getDailyTurnLimit(),
+  options?: {
+    adminClient?: SupabaseClient | null;
+    userId?: string;
+  }
 ): Promise<QuotaConsumptionResult> {
-  const { data, error } = await supabase.rpc('consume_ai_quota', {
-    p_has_audio: hasAudio,
-    p_max_ai_turns: limit,
-    p_max_stt_turns: limit,
-  });
+  const { data, error } =
+    options?.adminClient && options?.userId
+      ? await options.adminClient.rpc('consume_ai_quota_for_user', {
+          p_user_id: options.userId,
+          p_has_audio: hasAudio,
+          p_max_ai_turns: limit,
+          p_max_stt_turns: limit,
+        })
+      : await supabase.rpc('consume_ai_quota', {
+          p_has_audio: hasAudio,
+          p_max_ai_turns: limit,
+          p_max_stt_turns: limit,
+        });
 
   if (error) {
     throw new Error(`Failed to verify daily quota: ${error.message}`, { cause: error });

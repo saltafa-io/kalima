@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { ArabicAIAgent } from '@/lib/ai/agent';
 import { validateAudioBlob } from '@/lib/ai/audio';
 import { AIProviderRateLimitError, hasLiveAIProvider } from '@/lib/ai/providers';
@@ -141,7 +142,11 @@ export async function POST(request: NextRequest) {
     let quotaStatus = undefined;
 
     if (enforceQuota) {
-      const quotaResult = await consumeDailyQuota(supabase, hasAudio);
+      const adminClient = createAdminClient();
+      const quotaResult = await consumeDailyQuota(supabase, hasAudio, undefined, {
+        adminClient,
+        userId: user.id,
+      });
       quotaStatus = { remaining: quotaResult.remaining, limit: quotaResult.limit };
 
       if (!quotaResult.allowed) {

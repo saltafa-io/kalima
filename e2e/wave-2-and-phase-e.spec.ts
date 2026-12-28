@@ -59,4 +59,40 @@ test.describe('Wave 2 & Phase E — Habit Polish & Expanded GCC Content', () => 
     await page.getByRole('button', { name: 'Practice with AI' }).click();
     await expect(page.getByPlaceholder('Type or tap Speak…')).toBeVisible();
   });
+
+  test('validates and persists authenticated beta funnel events via POST /api/events', async ({
+    page,
+    request,
+  }) => {
+    const unauthRes = await request.post('/api/events', {
+      data: { eventName: 'warmup_started' },
+    });
+    expect(unauthRes.status()).toBe(401);
+
+    await signInAs(page, 'e2e-onboarded-user', '/dashboard');
+
+    const badRes = await page.evaluate(async () => {
+      const res = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventName: 'not_a_real_event' }),
+      });
+      return res.status;
+    });
+    expect(badRes).toBe(400);
+
+    const okRes = await page.evaluate(async () => {
+      const res = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventName: 'warmup_started',
+          metadata: { source: 'dashboard_hero' },
+        }),
+      });
+      return { status: res.status, body: await res.json() };
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toEqual({ ok: true });
+  });
 });

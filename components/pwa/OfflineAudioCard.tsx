@@ -9,6 +9,7 @@ import {
   isOfflineAudioSupported,
 } from '@/lib/pwa/offlineAudio';
 import { CheckCircle2, Download, Loader2, Smartphone, Trash2 } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics/trackEvent';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -113,6 +114,7 @@ export default function OfflineAudioCard({ compact = false }: OfflineAudioCardPr
         );
       } else {
         setStatusNote(`All ${summary.cached} Arabic clips are ready offline.`);
+        trackEvent('offline_audio_cached', { cached: summary.cached, total: summary.total });
       }
     } catch (err) {
       setStatusNote(err instanceof Error ? err.message : 'Could not download audio right now.');

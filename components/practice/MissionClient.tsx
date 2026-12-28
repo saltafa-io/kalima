@@ -5,6 +5,7 @@ import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
 import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
+import { trackEvent } from '@/lib/analytics/trackEvent';
 import {
   getMissionById,
   getMissionOpenerAudioUrl,
@@ -103,6 +104,7 @@ export default function MissionClient({
     setShowHint(false);
     setMissionSaved(false);
     setError(null);
+    trackEvent('mission_started', { missionId: mission.id, dialect: mission.dialect });
   };
 
   const persistCompletion = async (missionId: string, turnsUsed: number) => {
@@ -125,6 +127,7 @@ export default function MissionClient({
           return next;
         });
         setMissionSaved(true);
+        trackEvent('mission_completed', { missionId, turnsUsed });
       }
     } catch (err) {
       console.warn('Could not save mission completion:', err);

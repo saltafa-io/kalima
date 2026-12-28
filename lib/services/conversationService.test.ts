@@ -49,6 +49,36 @@ describe('conversationService', () => {
     });
   });
 
+  it('prefers service-role consume_ai_quota_for_user RPC when adminClient and userId are provided', async () => {
+    const userRpc = jest.fn();
+    const adminRpc = jest.fn().mockResolvedValue({
+      data: [{ allowed: true, remaining_ai: 12, remaining_stt: 13, daily_limit: 15 }],
+      error: null,
+    });
+
+    const userSupabase = { rpc: userRpc } as unknown as SupabaseClient;
+    const adminSupabase = { rpc: adminRpc } as unknown as SupabaseClient;
+
+    await expect(
+      consumeDailyQuota(userSupabase, true, 15, {
+        adminClient: adminSupabase,
+        userId,
+      })
+    ).resolves.toEqual({
+      allowed: true,
+      remaining: 12,
+      limit: 15,
+    });
+
+    expect(userRpc).not.toHaveBeenCalled();
+    expect(adminRpc).toHaveBeenCalledWith('consume_ai_quota_for_user', {
+      p_user_id: userId,
+      p_has_audio: true,
+      p_max_ai_turns: 15,
+      p_max_stt_turns: 15,
+    });
+  });
+
   it('loads turns cleanly, normalizes malformed fields, and scopes multi-turn history by itemId', async () => {
     const sessionChain = {
       select: jest.fn().mockReturnThis(),

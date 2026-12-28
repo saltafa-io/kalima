@@ -23,7 +23,8 @@ kalima/
 │       ├── 20261209180000_add_conversation_history_and_quotas.sql
 │       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
 │       ├── 20261228020000_create_user_mission_progress.sql
-│       └── 20261228030000_create_user_listening_reviews.sql
+│       ├── 20261228030000_create_user_listening_reviews.sql
+│       └── 20261228040000_phase_f_content_and_user_events.sql
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
 ├── public/
@@ -83,6 +84,7 @@ kalima/
 │   │   ├── audio/
 │   │   │   └── manifest/route.ts   # Authenticated GET listing all public lesson-audio WAV URLs for offline caching.
 │   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads (400 on non-FormData).
+│   │   ├── events/route.ts         # Authenticated POST logging whitelisted beta funnel events to user_events.
 │   │   ├── listen/
 │   │   │   └── attempt/route.ts    # Authenticated POST persisting /listen spaced-review results.
 │   │   ├── missions/
@@ -128,6 +130,8 @@ kalima/
 │   │   ├── providers.ts            # $0 Gemini LLM + Gemini/Groq neural TTS + Groq Whisper STT router.
 │   │   ├── providers.test.ts       # Unit tests for audio validation and Gemini/Groq LLM, STT & TTS contracts.
 │   │   └── speechPresets.ts        # Shared whitelisted presets + getPresetAudioUrl() CDN helper for /, /demo, and /api/tts/preset.
+│   ├── analytics/
+│   │   └── trackEvent.ts           # Fire-and-forget client helper posting funnel milestones to /api/events.
 │   ├── analysis/
 │   │   ├── pronunciation.ts        # Arabic-aware normalization, scoring, word corrections & feedback.
 │   │   └── pronunciation.test.ts   # Unit tests for Arabic normalization & pronunciation scoring.
@@ -149,6 +153,8 @@ kalima/
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, getActiveListeningPool, and getNextLesson helpers.
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
+│   │   ├── eventTrackingService.ts # Whitelisted user_events validation & Supabase insert helper.
+│   │   ├── eventTrackingService.test.ts # Unit tests for event name whitelist & metadata sanitization.
 │   │   ├── listeningQuiz.ts        # Pure track filtering & 10-round distractor-aware listening quiz builder.
 │   │   ├── listeningQuiz.test.ts   # Unit tests for listeningQuiz round generation & filtering.
 │   │   ├── listeningReviewService.ts # SM-2-lite spaced-review scheduling, due queue & mission queue helpers.
@@ -159,6 +165,7 @@ kalima/
 │   │   ├── progressService.ts      # Score/attempt accumulation and enrollment completion logic.
 │   │   └── progressService.test.ts # Unit tests for progressService.
 │   └── supabase/
+│       ├── admin.ts                # Server-only service-role Supabase client (null when key unset).
 │       ├── client.ts               # Browser Supabase client (@supabase/ssr).
 │       └── server.ts               # Server Supabase client (@supabase/ssr async cookies).
 ├── types/

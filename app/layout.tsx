@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import UserMenu from '@/components/auth/UserMenu';
@@ -89,6 +90,7 @@ export default function RootLayout({
           <UserMenu />
           <ServiceWorkerRegister />
           <main id="main-content">{children}</main>
+          {process.env.NEXT_PUBLIC_AI_MODE !== 'mock' && <Analytics />}
         </ThemeProvider>
       </body>
     </html>

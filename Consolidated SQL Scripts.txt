@@ -582,3 +582,32 @@ CREATE INDEX IF NOT EXISTS idx_user_listening_reviews_item_id ON public.user_lis
 ALTER TABLE public.user_listening_reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.user_listening_reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.user_listening_reviews TO authenticated;
+
+-- 13. Phase F Content Expansion, Beta Funnel Events & Service-Role Quota RPC
+-- Full DDL, 5 new lessons / 20 new phrases (19 lessons, 76 active phrases total),
+-- RLS policies, and consume_ai_quota_for_user live in:
+--   supabase/migrations/20261228040000_phase_f_content_and_user_events.sql
+CREATE TABLE IF NOT EXISTS public.user_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  event_name text NOT NULL CHECK (
+    event_name IN (
+      'warmup_started',
+      'warmup_completed',
+      'listen_round_completed',
+      'mission_started',
+      'mission_completed',
+      'flashcards_flipped',
+      'offline_audio_cached'
+    )
+  ),
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_user_events_user_created ON public.user_events (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_events_name_created ON public.user_events (event_name, created_at DESC);
+ALTER TABLE public.user_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.user_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON TABLE public.user_events TO authenticated;
+-- Also adds service-role-only RPC: public.consume_ai_quota_for_user(uuid, boolean, integer, integer)
+-- (REVOKE ALL FROM PUBLIC, anon, authenticated; GRANT EXECUTE TO service_role).

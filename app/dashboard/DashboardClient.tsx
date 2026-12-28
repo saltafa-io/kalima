@@ -9,6 +9,7 @@ import type { ArabicDialect, GCCCountry, UserTrack } from '@/types/agent';
 import type { DueListeningReviewItem } from '@/lib/services/listeningReviewService';
 import type { ActivityDayCell } from '@/lib/services/activityStrip';
 import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
+import { trackEvent } from '@/lib/analytics/trackEvent';
 import { PlayCircle, PlusCircle, Flame, History, BookOpen, Settings, Sparkles, Headphones, MessageCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export interface RecentLesson {
@@ -202,6 +203,7 @@ export default function DashboardClient({
           </div>
           <Link
             href="/listen?mode=warmup"
+            onClick={() => trackEvent('warmup_started', { source: 'dashboard_hero' })}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-ink)] font-semibold text-sm transition-colors shrink-0 touch-manipulation"
           >
             <Headphones className="w-4 h-4" aria-hidden="true" />
