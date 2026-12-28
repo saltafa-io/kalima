@@ -24,7 +24,7 @@ kalima/
 │       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
 │       ├── 20261228020000_create_user_mission_progress.sql
 │       ├── 20261228030000_create_user_listening_reviews.sql
-│       ├── 20261228040000_phase_f_content_and_user_events.sql
+│       ├── 20261228040000_phase_f_content_and_user_events.sql   # remote version: 20261228064738
 │       └── 20261228091040_revoke_legacy_consume_ai_quota_authenticated.sql
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
@@ -81,7 +81,7 @@ kalima/
 │   │   ├── SettingsClient.tsx      # Onboarding & profile preferences form (name, level, dialect, goals).
 │   │   └── page.tsx                # Authenticated Server Component loading profile state.
 │   ├── api/
-│   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions.
+│   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions (pre-quota short-clip guard & service-role quota RPC).
 │   │   ├── audio/
 │   │   │   └── manifest/route.ts   # Authenticated GET listing all public lesson-audio WAV URLs for offline caching.
 │   │   ├── demo/route.ts           # Unauthenticated demo API returning AgentResponse payloads (400 on non-FormData).
@@ -106,7 +106,7 @@ kalima/
 │   ├── auth/UserMenu.tsx           # Route-aware sticky top bar, theme dropdown, and 5-tab mobile bottom bar (Today, Tracks, Listen, Practice, Profile).
 │   ├── audio/
 │   │   ├── ArabicSpeakButton.tsx   # Single-speaker coordinated cached CDN / TTS playback, 0.75× slow toggle & playArabicImmediate().
-│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder with live timer, thumb-zone Send Voice & track release.
+│   │   └── VoiceRecorder.tsx       # Web Speech API + MediaRecorder (250ms chunks, <256B guard, timer, Send Voice & track release).
 │   ├── conversation/
 │   │   ├── ArabicChunkPills.tsx    # Interactive tappable chunk pills (free instant browser TTS, zero Orpheus quota).
 │   │   └── TutorReplyCard.tsx      # Shared /learn & /demo tutor bubble (Harakat, translit, tappable chunks, tap-to-peek English).
@@ -150,7 +150,7 @@ kalima/
 │   ├── services/
 │   │   ├── activityStrip.ts        # Timezone-aware 7-day activity strip helper & flat-query loader.
 │   │   ├── activityStrip.test.ts   # Unit tests for GCC timezone 7-day activity window.
-│   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and daily quota RPC client.
+│   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and service-role quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, getActiveListeningPool, and getNextLesson helpers.
 │   │   ├── curriculumService.test.ts # Unit tests for curriculum & lesson helpers.
