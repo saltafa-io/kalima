@@ -39,9 +39,9 @@ declare class SpeechRecognition extends EventTarget {
   stop(): void;
   abort(): void;
 
-  onresult: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => any) | null;
-  onerror: ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => any) | null;
-  onend: ((this: SpeechRecognition, ev: Event) => any) | null;
+  onresult: ((this: SpeechRecognition, ev: SpeechRecognitionEvent) => unknown) | null;
+  onerror: ((this: SpeechRecognition, ev: SpeechRecognitionErrorEvent) => unknown) | null;
+  onend: ((this: SpeechRecognition, ev: Event) => unknown) | null;
 }
 
 interface Window {

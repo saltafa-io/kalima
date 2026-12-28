@@ -79,7 +79,7 @@ AI-powered platform for learning and practicing spoken Arabic through voice-firs
 | `npm run dev` | Start Next.js development server |
 | `npm run build` | Run strict production build (`next build`) |
 | `npm run start` | Serve production build (`next start`) |
-| `npm run lint` | Run ESLint (`next lint`) |
+| `npm run lint` | Run ESLint (`eslint .`) |
 | `npm test` | Run Jest unit tests (`lib/**/*.test.ts`) |
 | `npm run test:e2e` | Run Playwright E2E suite against isolated `.next-e2e` + local mock Supabase (`npx playwright install chromium` required once) |
 | `npm run test:e2e:ui` | Launch Playwright interactive test runner UI |

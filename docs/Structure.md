@@ -7,7 +7,9 @@ This document provides a detailed breakdown of the key files and directories in 
 ```txt
 kalima/
 ├── AGENTS.md                       # Workspace rules: doc-sync checklist, comprehension-first UX & repo conventions.
-├── .github/workflows/ci.yml        # GitHub Actions CI (tsc, lint, Jest, Next build, Playwright E2E).
+├── .github/workflows/
+│   ├── ci.yml                      # GitHub Actions CI (tsc, lint, Jest, Next build, Playwright E2E).
+│   └── supabase-keepalive.yml      # Twice-weekly scheduled PostgREST read (service-role secrets) preventing Free Tier pause.
 ├── middleware.ts                   # Root Next.js middleware for Supabase session refresh (skips redundant getUser() via middlewareAuth.ts).
 ├── next.config.ts                  # Single Next.js configuration (strict TS build + NEXT_DIST_DIR override).
 ├── jest.config.js                  # Jest unit test configuration (ts-jest + @/ alias).
@@ -24,7 +26,7 @@ kalima/
 │       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
 │       ├── 20261228020000_create_user_mission_progress.sql
 │       ├── 20261228030000_create_user_listening_reviews.sql
-│       ├── 20261228040000_phase_f_content_and_user_events.sql   # remote version: 20261228064738
+│       ├── 20261228064738_phase_f_content_and_user_events.sql
 │       └── 20261228091040_revoke_legacy_consume_ai_quota_authenticated.sql
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.

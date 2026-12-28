@@ -586,7 +586,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.user_listening_reviews TO a
 -- 13. Phase F Content Expansion, Beta Funnel Events & Service-Role Quota RPC
 -- Full DDL, 5 new lessons / 20 new phrases (19 lessons, 76 active phrases total),
 -- RLS policies, and consume_ai_quota_for_user live in:
---   supabase/migrations/20261228040000_phase_f_content_and_user_events.sql
+--   supabase/migrations/20261228064738_phase_f_content_and_user_events.sql
 CREATE TABLE IF NOT EXISTS public.user_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
