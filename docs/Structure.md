@@ -24,7 +24,8 @@ kalima/
 │       ├── 20261210000000_add_omani_gcc_tracks_and_audio.sql
 │       ├── 20261228020000_create_user_mission_progress.sql
 │       ├── 20261228030000_create_user_listening_reviews.sql
-│       └── 20261228040000_phase_f_content_and_user_events.sql
+│       ├── 20261228040000_phase_f_content_and_user_events.sql
+│       └── 20261228091040_revoke_legacy_consume_ai_quota_authenticated.sql
 ├── scripts/
 │   └── seed-gcc-audio.mjs          # Standalone CLI seeding active lesson-audio, presets, and multi-voice mission openers.
 ├── public/
@@ -123,7 +124,7 @@ kalima/
 │   ├── ai/
 │   │   ├── agent.ts                # ArabicAIAgent orchestrating providers, comprehension-first replies, roleplay mission steps, and next steps.
 │   │   ├── agent.test.ts           # Unit tests for ArabicAIAgent mock/pronunciation/next-steps logic.
-│   │   ├── audio.ts                # Shared audio MIME normalization, size validation, and filename mapping.
+│   │   ├── audio.ts                # Shared audio MIME normalization, magic-byte container sniffing, size validation, and filename mapping.
 │   │   ├── demoResponder.ts        # Unauthenticated demo scenario definitions & multi-turn responder.
 │   │   ├── demoResponder.test.ts   # Unit tests for demo scenarios & replies.
 │   │   ├── openai.ts               # Optional OpenAI transport wrapper (chat, STT, TTS) + mock fallback.

@@ -1,4 +1,11 @@
-import { buildAudioUploadFile, MAX_AUDIO_BYTES, normalizeAudioMime, validateAudioBlob } from './audio';
+import {
+  buildAudioUploadFile,
+  buildAudioUploadFileFromBytes,
+  detectAudioFormatFromBytes,
+  MAX_AUDIO_BYTES,
+  normalizeAudioMime,
+  validateAudioBlob,
+} from './audio';
 import {
   AIProviderRateLimitError,
   buildWavFromPcm16,
@@ -31,6 +38,28 @@ describe('audio validation and upload helpers', () => {
     const chromeFile = buildAudioUploadFile(new Blob(['abc'], { type: 'audio/webm;codecs=opus' }));
     expect(chromeFile.name).toBe('recording.webm');
     expect(chromeFile.type).toBe('audio/webm');
+  });
+
+  it('sniffs container magic bytes so mislabeled blobs upload with the real extension', async () => {
+    const mp4Bytes = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+    const webmBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]);
+    const oggBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00, 0x02]);
+    const wavBytes = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45]);
+
+    expect(detectAudioFormatFromBytes(mp4Bytes)).toEqual({ mime: 'audio/mp4', ext: 'mp4' });
+    expect(detectAudioFormatFromBytes(webmBytes)).toEqual({ mime: 'audio/webm', ext: 'webm' });
+    expect(detectAudioFormatFromBytes(oggBytes)).toEqual({ mime: 'audio/ogg', ext: 'ogg' });
+    expect(detectAudioFormatFromBytes(wavBytes)).toEqual({ mime: 'audio/wav', ext: 'wav' });
+
+    const mislabeledMp4 = new Blob([mp4Bytes], { type: 'audio/webm' });
+    const uploaded = await buildAudioUploadFileFromBytes(mislabeledMp4);
+    expect(uploaded.name).toBe('recording.mp4');
+    expect(uploaded.type).toBe('audio/mp4');
+
+    const unlabeledWebm = new Blob([webmBytes], { type: '' });
+    const uploadedWebm = await buildAudioUploadFileFromBytes(unlabeledWebm);
+    expect(uploadedWebm.name).toBe('recording.webm');
+    expect(uploadedWebm.type).toBe('audio/webm');
   });
 });
 

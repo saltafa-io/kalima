@@ -1,4 +1,4 @@
-import { buildAudioUploadFile } from './audio';
+import { buildAudioUploadFileFromBytes } from './audio';
 import {
   buildMockAgentResponse,
   generateResponse as generateWithOpenAI,
@@ -472,10 +472,11 @@ async function transcribeWithGroq(audioBlob: Blob): Promise<string> {
   }
 
   const model = process.env.GROQ_STT_MODEL?.trim() || DEFAULT_GROQ_STT_MODEL;
+  const uploadFile = await buildAudioUploadFileFromBytes(audioBlob);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const formData = new FormData();
-    formData.append('file', buildAudioUploadFile(audioBlob));
+    formData.append('file', uploadFile);
     formData.append('model', model);
     formData.append('language', 'ar');
     formData.append('response_format', 'json');
@@ -506,6 +507,24 @@ async function transcribeWithGroq(audioBlob: Blob): Promise<string> {
     if (attempt === 0 && response.status >= 500 && response.status < 600) {
       continue;
     }
+    let magicHex = 'unknown';
+    try {
+      const head = new Uint8Array(await audioBlob.slice(0, 12).arrayBuffer());
+      magicHex = Array.from(head)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      // Ignore diagnostic read errors
+    }
+    console.warn('Groq STT upload rejected:', {
+      status: response.status,
+      size: audioBlob.size,
+      reportedMime: audioBlob.type || '(empty)',
+      uploadedName: uploadFile.name,
+      uploadedMime: uploadFile.type,
+      magicHex,
+      message,
+    });
     throw new Error(message);
   }
 

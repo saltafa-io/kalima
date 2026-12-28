@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
+import { MIN_REAL_AUDIO_BYTES } from '@/lib/ai/audio';
 
 interface VoiceRecorderProps {
   onResult?: (result: string) => void;
@@ -232,6 +233,11 @@ export default function VoiceRecorder({
           try {
             const finalType = recorder.mimeType || mimeType || 'audio/webm';
             const blob = new Blob(chunksRef.current, { type: finalType });
+            if (blob.size < MIN_REAL_AUDIO_BYTES) {
+              setInternalBlob(null);
+              setNotice('Recording was too short — tap Speak and talk for at least a second.');
+              return;
+            }
             setInternalBlob(blob);
             if (onRecordingCompleteRef.current) {
               onRecordingCompleteRef.current(blob);
@@ -262,7 +268,8 @@ export default function VoiceRecorder({
 
       if (recorderRef.current) {
         chunksRef.current = [];
-        recorderRef.current.start();
+        // Emit periodic chunks so Safari/iOS MP4 and short clips finalize cleanly.
+        recorderRef.current.start(250);
       }
 
       clearTimers();

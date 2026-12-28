@@ -255,6 +255,7 @@ Respond in this JSON structure:
         | {
             feedback: NonNullable<AgentResponse['pronunciationFeedback']>;
             transcribedText: string;
+            failed?: boolean;
           }
         | undefined;
 
@@ -265,13 +266,33 @@ Respond in this JSON structure:
       }
 
       const effectiveInput = input.trim() || pronunciationResult?.transcribedText || '';
+      if (audioBlob && pronunciationResult?.failed && !effectiveInput) {
+        return {
+          response: 'ما وصلني الصوت واضح — جرّب تتكلم مرة ثانية أو اكتب رسالتك.',
+          responseVocalized:
+            'مَا وَصَلْنِي الصَّوْت وَاضِح — جَرِّب تَتْكَلَّم مَرَّة ثَانِيَة أَوْ اكْتُب رِسَالَتَك.',
+          translation:
+            "I couldn't process that recording clearly — please speak for a second and try again, or type your message.",
+          teaching: [
+            {
+              type: 'explain',
+              content:
+                'That audio clip could not be transcribed. Hold/speak for at least 1 second, check mic permissions, or type your reply.',
+            },
+          ],
+          pronunciationFeedback: pronunciationResult.feedback,
+          nextSteps: await this.determineNextSteps(),
+        };
+      }
+
+      const activePronunciation = pronunciationResult?.failed ? undefined : pronunciationResult;
       const understood =
-        pronunciationResult ? pronunciationResult.feedback.score >= 0.6 : undefined;
+        activePronunciation ? activePronunciation.feedback.score >= 0.6 : undefined;
       const pronunciationNote =
-        pronunciationResult && targetText
-          ? pronunciationResult.feedback.score >= 0.6
-            ? `Learner was understood (said "${pronunciationResult.transcribedText}" for "${targetText}"). Keep the conversation moving warmly without nitpicking small accent differences.`
-            : `Learner attempted "${targetText}" and speech recognition heard "${pronunciationResult.transcribedText}". Gently help them get their meaning across clearly.`
+        activePronunciation && targetText
+          ? activePronunciation.feedback.score >= 0.6
+            ? `Learner was understood (said "${activePronunciation.transcribedText}" for "${targetText}"). Keep the conversation moving warmly without nitpicking small accent differences.`
+            : `Learner attempted "${targetText}" and speech recognition heard "${activePronunciation.transcribedText}". Gently help them get their meaning across clearly.`
           : undefined;
 
       const systemPrompt = await this.getSystemPrompt();
@@ -313,7 +334,7 @@ Respond in this JSON structure:
           text: llmJson.arabic,
           rawResponse: llmResponse.raw,
           feedback: llmJson.teaching?.[0]?.content,
-          corrections: pronunciationResult?.feedback.corrections,
+          corrections: activePronunciation?.feedback.corrections,
           nextPrompts: llmJson.nextPrompts,
           timestamp: Date.now(),
         },
@@ -331,8 +352,8 @@ Respond in this JSON structure:
         teaching: llmJson.teaching,
         nextPrompts: llmJson.nextPrompts,
         suggestedTopics: this.generateTopicSuggestions(),
-        transcribedText: pronunciationResult?.transcribedText || undefined,
-        pronunciationFeedback: pronunciationResult?.feedback,
+        transcribedText: activePronunciation?.transcribedText || undefined,
+        pronunciationFeedback: activePronunciation?.feedback,
         nextSteps: await this.determineNextSteps(),
       };
     } catch (error) {
@@ -359,6 +380,7 @@ Respond in this JSON structure:
   ): Promise<{
     feedback: NonNullable<AgentResponse['pronunciationFeedback']>;
     transcribedText: string;
+    failed?: boolean;
   }> {
     const useMockSTT = !hasLiveSTT();
 
@@ -375,6 +397,7 @@ Respond in this JSON structure:
         console.error('Transcription error:', err);
         return {
           transcribedText: '',
+          failed: true,
           feedback: {
             score: 0,
             corrections: [],

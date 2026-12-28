@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ArabicAIAgent } from '@/lib/ai/agent';
-import { validateAudioBlob } from '@/lib/ai/audio';
-import { AIProviderRateLimitError, hasLiveAIProvider } from '@/lib/ai/providers';
+import { MIN_REAL_AUDIO_BYTES, validateAudioBlob } from '@/lib/ai/audio';
+import { AIProviderRateLimitError, hasLiveAIProvider, hasLiveSTT } from '@/lib/ai/providers';
 import {
   buildExchangesFromPersistedTurns,
   clearLessonConversation,
@@ -88,7 +88,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid input' }, { status: 400 });
     }
 
-    const hasAudio = audioBlob instanceof Blob && audioBlob.size > 0;
+    let hasAudio = audioBlob instanceof Blob && audioBlob.size > 0;
+    let effectiveAudioBlob: Blob | undefined =
+      hasAudio && audioBlob instanceof Blob ? audioBlob : undefined;
     if (!userInput.trim() && !hasAudio) {
       return NextResponse.json(
         { error: 'Please provide text input or an audio recording.' },
@@ -96,13 +98,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (hasAudio && audioBlob instanceof Blob) {
-      const audioCheck = validateAudioBlob(audioBlob);
+    if (effectiveAudioBlob) {
+      const audioCheck = validateAudioBlob(effectiveAudioBlob);
       if (!audioCheck.ok) {
         return NextResponse.json(
           { error: audioCheck.error || 'Invalid audio recording.' },
           { status: audioCheck.status || 400 }
         );
+      }
+      if (hasLiveSTT() && effectiveAudioBlob.size < MIN_REAL_AUDIO_BYTES) {
+        if (!userInput.trim()) {
+          return NextResponse.json(
+            {
+              error:
+                'Recording was too short or empty. Please speak for at least a second and try again.',
+            },
+            { status: 400 }
+          );
+        }
+        // Drop unusable tiny blob when the learner already provided text/live transcript
+        effectiveAudioBlob = undefined;
+        hasAudio = false;
       }
     }
 
@@ -289,7 +305,7 @@ export async function POST(request: NextRequest) {
     const agent = new ArabicAIAgent(agentConfig, initialContext, supabase);
     const agentResponse = await agent.processUserInput(
       userInput,
-      hasAudio && audioBlob instanceof Blob ? audioBlob : undefined,
+      effectiveAudioBlob,
       verifiedExpectedText
     );
 

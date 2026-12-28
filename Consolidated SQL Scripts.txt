@@ -611,3 +611,9 @@ REVOKE ALL ON TABLE public.user_events FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.user_events TO authenticated;
 -- Also adds service-role-only RPC: public.consume_ai_quota_for_user(uuid, boolean, integer, integer)
 -- (REVOKE ALL FROM PUBLIC, anon, authenticated; GRANT EXECUTE TO service_role).
+
+-- 14. Revoke Legacy consume_ai_quota Execute from authenticated
+-- Full migration lives in:
+--   supabase/migrations/20261228091040_revoke_legacy_consume_ai_quota_authenticated.sql
+REVOKE ALL ON FUNCTION public.consume_ai_quota(boolean, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_ai_quota(boolean, integer, integer) TO service_role;

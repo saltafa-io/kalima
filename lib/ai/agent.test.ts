@@ -237,4 +237,66 @@ describe('ArabicAIAgent', () => {
     const res = await agent.processUserInput('بغيت شاي كرك');
     expect(res.completedStepIndices).toEqual([0, 1]);
   });
+
+  it('short-circuits without calling LLM when live STT fails and user text is empty', async () => {
+    process.env.NEXT_PUBLIC_AI_MODE = 'real';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    jest.spyOn(providersModule, 'hasLiveSTT').mockReturnValue(true);
+    jest
+      .spyOn(providersModule, 'transcribeAudio')
+      .mockRejectedValue(new Error('could not process file - is it a valid media file?'));
+    const generateSpy = jest.spyOn(providersModule, 'generateResponse');
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const agent = new ArabicAIAgent(baseConfig, {
+      userLevel: 'beginner',
+      dialect: 'gulf',
+      previousExchanges: [],
+    });
+
+    const res = await agent.processUserInput('', new Blob([new Uint8Array(512)], { type: 'audio/mp4' }));
+
+    expect(generateSpy).not.toHaveBeenCalled();
+    expect(res.error).toBeUndefined();
+    expect(res.translation).toContain("couldn't process that recording");
+    expect(res.pronunciationFeedback?.score).toBe(0);
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
+  it('continues with typed or live transcript when live STT fails instead of scoring empty audio', async () => {
+    process.env.NEXT_PUBLIC_AI_MODE = 'real';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    jest.spyOn(providersModule, 'hasLiveSTT').mockReturnValue(true);
+    jest
+      .spyOn(providersModule, 'transcribeAudio')
+      .mockRejectedValue(new Error('could not process file - is it a valid media file?'));
+    const generateSpy = jest.spyOn(providersModule, 'generateResponse').mockResolvedValue(
+      JSON.stringify({
+        arabic: 'هلا والله!',
+        translation: 'Hey there!',
+        teaching: [{ type: 'encourage', content: 'Nice!' }],
+        nextPrompts: ['الحمد لله'],
+      })
+    );
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const agent = new ArabicAIAgent(baseConfig, {
+      userLevel: 'beginner',
+      dialect: 'gulf',
+      previousExchanges: [],
+    });
+
+    const res = await agent.processUserInput(
+      'شلونك',
+      new Blob([new Uint8Array(512)], { type: 'audio/mp4' }),
+      'شلونك'
+    );
+
+    expect(generateSpy).toHaveBeenCalledTimes(1);
+    const messagesArg = generateSpy.mock.calls[0][1];
+    expect(messagesArg[messagesArg.length - 1].content).toBe('شلونك');
+    expect(res.understood).toBeUndefined();
+    expect(res.pronunciationFeedback).toBeUndefined();
+    expect(res.response).toBe('هلا والله!');
+  });
 });
