@@ -3,6 +3,7 @@ import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
+import { TabShellProvider, TabShellViewport } from '@/components/tabs/TabShellContext';
 import UserMenu from '@/components/auth/UserMenu';
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister';
 
@@ -81,16 +82,20 @@ export default function RootLayout({
       </head>
       <body className="relative antialiased bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-hidden">
         <ThemeProvider>
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--accent-primary)] focus:text-[var(--accent-primary-ink)]"
-          >
-            Skip to main content
-          </a>
-          <UserMenu />
-          <ServiceWorkerRegister />
-          <main id="main-content">{children}</main>
-          {process.env.NEXT_PUBLIC_AI_MODE !== 'mock' && <Analytics />}
+          <TabShellProvider>
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--accent-primary)] focus:text-[var(--accent-primary-ink)]"
+            >
+              Skip to main content
+            </a>
+            <UserMenu />
+            <ServiceWorkerRegister />
+            <main id="main-content">
+              <TabShellViewport>{children}</TabShellViewport>
+            </main>
+            {process.env.NEXT_PUBLIC_AI_MODE !== 'mock' && <Analytics />}
+          </TabShellProvider>
         </ThemeProvider>
       </body>
     </html>

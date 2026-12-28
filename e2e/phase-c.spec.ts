@@ -52,6 +52,9 @@ test.describe('Phase C (PWA, Smart Today Queue) & Item 3 Polish', () => {
 
     const manifestApiRes = await request.get('/api/audio/manifest');
     expect(manifestApiRes.status()).toBe(401);
+
+    const tabsApiRes = await request.get('/api/tabs');
+    expect(tabsApiRes.status()).toBe(401);
   });
 
   test('renders single-line Build/Missions tabs on 390px and surfaces missed /listen phrases on /dashboard', async ({

@@ -18,6 +18,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import ThemeSwitcher from '@/components/theme/ThemeSwitcher';
+import { useTabShell } from '@/components/tabs/TabShellContext';
+import { getTabKeyFromPathname } from '@/lib/tabs/tabTypes';
 
 /**
  * Provides route-aware global navigation, live theme switcher, and mobile bottom tab bar:
@@ -30,9 +32,13 @@ export default function UserMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const router = useRouter();
-  const pathname = usePathname() || '/';
+  const routerPathname = usePathname() || '/';
   const menuRef = useRef<HTMLDivElement>(null);
   const [supabase] = useState(() => createClient());
+  const tabShell = useTabShell();
+  const pathname = tabShell?.overlay
+    ? tabShell.overlay.href.split('?')[0]
+    : routerPathname;
 
   useEffect(() => {
     setPendingHref(null);
@@ -87,7 +93,33 @@ export default function UserMenu() {
     };
   }, []);
 
+  const handleTabLinkClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+    isRouteActive: boolean
+  ) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    if (isRouteActive) return;
+    const tabKey = getTabKeyFromPathname(href);
+    if (tabKey && tabShell?.navigateToTab(tabKey, href)) {
+      event.preventDefault();
+      setPendingHref(null);
+      return;
+    }
+    setPendingHref(href);
+  };
+
   const handleLogout = async () => {
+    tabShell?.clearTabCache();
     const { error } = await supabase.auth.signOut();
     if (error) {
       await supabase.auth.signOut({ scope: 'local' });
@@ -166,6 +198,7 @@ export default function UserMenu() {
                     key={link.href}
                     href={link.href}
                     aria-current={isActive ? 'page' : undefined}
+                    onClick={(e) => handleTabLinkClick(e, link.href, isActive)}
                     className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                       isActive
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]'
@@ -226,7 +259,10 @@ export default function UserMenu() {
                       <Link
                         href="/dashboard"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        onClick={(e) => {
+                          setIsOpen(false);
+                          handleTabLinkClick(e, '/dashboard', pathname === '/dashboard');
+                        }}
                       >
                         <LayoutDashboard className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         Dashboard
@@ -234,7 +270,10 @@ export default function UserMenu() {
                       <Link
                         href="/curricula"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        onClick={(e) => {
+                          setIsOpen(false);
+                          handleTabLinkClick(e, '/curricula', pathname === '/curricula');
+                        }}
                       >
                         <BookOpen className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         Curricula
@@ -242,7 +281,10 @@ export default function UserMenu() {
                       <Link
                         href="/listen"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        onClick={(e) => {
+                          setIsOpen(false);
+                          handleTabLinkClick(e, '/listen', pathname === '/listen');
+                        }}
                       >
                         <Headphones className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         Listening Quiz
@@ -250,7 +292,10 @@ export default function UserMenu() {
                       <Link
                         href="/practice"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        onClick={(e) => {
+                          setIsOpen(false);
+                          handleTabLinkClick(e, '/practice', pathname === '/practice');
+                        }}
                       >
                         <MessageCircle className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         Build &amp; Roleplay
@@ -266,7 +311,10 @@ export default function UserMenu() {
                       <Link
                         href="/settings"
                         className="flex items-center px-4 py-2.5 text-sm hover:bg-[var(--bg-subtle)] transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        onClick={(e) => {
+                          setIsOpen(false);
+                          handleTabLinkClick(e, '/settings', pathname === '/settings');
+                        }}
                       >
                         <Settings className="w-4 h-4 mr-2.5 text-[var(--ink-muted)]" aria-hidden="true" />
                         Profile &amp; Settings
@@ -311,9 +359,7 @@ export default function UserMenu() {
                   key={href}
                   href={href}
                   aria-current={isRouteActive ? 'page' : undefined}
-                  onClick={() => {
-                    if (!isRouteActive) setPendingHref(href);
-                  }}
+                  onClick={(e) => handleTabLinkClick(e, href, isRouteActive)}
                   className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors touch-manipulation active:scale-95 ${
                     isHighlighted
                       ? 'font-bold text-[var(--accent-primary)]'

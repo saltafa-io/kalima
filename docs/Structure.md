@@ -98,6 +98,8 @@ kalima/
 │   │   │   └── complete/route.ts   # Persists completed 3-step roleplay missions in user_mission_progress.
 │   │   ├── progress/
 │   │   │   └── complete-lesson/route.ts # Saves scores, attempts, completed_at, and enrollment status.
+│   │   ├── tabs/
+│   │   │   └── route.ts            # Authenticated GET bootstrap/revalidation API for the 5 primary tabs (private, no-store).
 │   │   ├── tts/
 │   │   │   ├── preset/route.ts     # Public CDN-cached neural Arabic audio for whitelisted / & /demo presets.
 │   │   │   └── route.ts            # Authenticated GET/POST neural Arabic TTS (Groq Orpheus -> Gemini TTS -> OpenAI).
@@ -125,6 +127,8 @@ kalima/
 │   ├── pwa/
 │   │   ├── OfflineAudioCard.tsx    # On-demand offline audio downloader, progress bar & install hint.
 │   │   └── ServiceWorkerRegister.tsx # Registers /sw.js outside NEXT_PUBLIC_AI_MODE=mock.
+│   ├── tabs/
+│   │   └── TabShellContext.tsx     # User-scoped instant tab switcher, background /api/tabs prewarm, TabCacheSeed & TabShellViewport.
 │   ├── ui/
 │   │   └── TabSkeleton.tsx         # Shared theme-aware loading skeleton rendered by tab/lesson loading.tsx routes.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
@@ -174,13 +178,18 @@ kalima/
 │   │   ├── profileService.ts       # Profile/dialect helpers with schema fallback handling.
 │   │   ├── profileService.test.ts  # Unit tests for profileService & dialect helpers.
 │   │   ├── progressService.ts      # Score/attempt accumulation and enrollment completion logic.
-│   │   └── progressService.test.ts # Unit tests for progressService.
-│   └── supabase/
-│       ├── admin.ts                # Server-only service-role Supabase client (null when key unset).
-│       ├── client.ts               # Browser Supabase client (@supabase/ssr).
-│       ├── middlewareAuth.ts       # Fail-closed JWT/session cookie expiry guard for middleware.ts fast-path.
-│       ├── middlewareAuth.test.ts  # Unit tests for middleware auth cookie decoding & expiry buffer.
-│       └── server.ts               # Server Supabase client (@supabase/ssr async cookies).
+│   │   ├── progressService.test.ts # Unit tests for progressService.
+│   │   └── tabDataLoader.ts        # Shared SSR + /api/tabs loaders (single parallel batch for all 5 tabs).
+│   ├── supabase/
+│   │   ├── admin.ts                # Server-only service-role Supabase client (null when key unset).
+│   │   ├── client.ts               # Browser Supabase client (@supabase/ssr).
+│   │   ├── middlewareAuth.ts       # Fail-closed JWT/session cookie expiry guard for middleware.ts fast-path.
+│   │   ├── middlewareAuth.test.ts  # Unit tests for middleware auth cookie decoding & expiry buffer.
+│   │   └── server.ts               # Server Supabase client (@supabase/ssr async cookies).
+│   └── tabs/
+│       ├── tabTypes.ts             # Shared TabKey, exact route matchers & typed 5-tab payload contracts.
+│       ├── tabCacheStore.ts        # Pure user-scoped in-memory cache with TTL, dirty flags & version guards.
+│       └── tabCacheStore.test.ts   # Unit tests for tab cache isolation, staleness & stale-response guards.
 ├── types/
 │   ├── agent.d.ts
 │   ├── curriculum.d.ts

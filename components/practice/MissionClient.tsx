@@ -5,6 +5,7 @@ import VoiceRecorder from '@/components/audio/VoiceRecorder';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
 import ArabicChunkPills from '@/components/conversation/ArabicChunkPills';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
+import { useTabCacheActions } from '@/components/tabs/TabShellContext';
 import { trackEvent } from '@/lib/analytics/trackEvent';
 import {
   getMissionById,
@@ -61,6 +62,7 @@ export default function MissionClient({
   const [inputText, setInputText] = useState(initialPrefill);
   const [lastAudio, setLastAudio] = useState<Blob | null>(null);
   const { prefs, updatePref } = useLearningPrefs();
+  const { invalidateTabs } = useTabCacheActions();
   const showHarakat = prefs.showHarakat;
   const [openerEnglishRevealed, setOpenerEnglishRevealed] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -127,6 +129,7 @@ export default function MissionClient({
           return next;
         });
         setMissionSaved(true);
+        invalidateTabs(['dashboard', 'practice']);
         trackEvent('mission_completed', { missionId, turnsUsed });
       }
     } catch (err) {
@@ -169,7 +172,10 @@ export default function MissionClient({
 
       const res = await fetch('/api/agent', { method: 'POST', body: formData });
       const data: AgentResponse = await res.json();
-      if (data.quota) setQuota(data.quota);
+      if (data.quota) {
+        setQuota(data.quota);
+        invalidateTabs(['practice']);
+      }
       if (!res.ok || data.error) {
         const base = data.error || 'Roleplay request failed';
         throw new Error(data.details ? `${base}: ${data.details}` : base);

@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { getActiveCurricula } from '@/lib/services/curriculumService';
+import { loadCurriculaTabData } from '@/lib/services/tabDataLoader';
+import { TabCacheSeed } from '@/components/tabs/TabShellContext';
 import type { Curriculum } from '@/types/curriculum';
 import CurriculaClient from './CurriculaClient';
 
@@ -26,33 +28,35 @@ export default async function CurriculaPage() {
     redirect('/auth');
   }
 
-  const [curriculaResult, enrollmentsResult] = await Promise.all([
-    curriculaPromise,
-    supabase.from('user_enrollments').select('curriculum_id').eq('user_id', user.id),
-  ]);
-
-  const { data: curriculaData, error: curriculaError } = curriculaResult;
-  const { data: enrollmentsData, error: enrollmentsError } = enrollmentsResult;
-
-  if (curriculaError || enrollmentsError) {
+  const curriculaResult = await curriculaPromise;
+  if (curriculaResult.error) {
     return (
       <div className="min-h-screen bg-[var(--bg-canvas)] flex justify-center items-center p-6 text-[var(--danger-ink)]">
         <div className="surface-card rounded-2xl p-6 max-w-md text-center">
-          Error loading tracks: {curriculaError?.message || enrollmentsError?.message}
+          Error loading tracks: {curriculaResult.error.message}
         </div>
       </div>
     );
   }
 
-  const initialCurricula: Curriculum[] = curriculaData || [];
-  const initialEnrolledIds: string[] = enrollmentsData?.map((e) => e.curriculum_id) || [];
+  const { data, error } = await loadCurriculaTabData(supabase, user, curriculaResult.data);
+  if (error || !data) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex justify-center items-center p-6 text-[var(--danger-ink)]">
+        <div className="surface-card rounded-2xl p-6 max-w-md text-center">
+          Error loading tracks: {error?.message || 'Unable to load enrollments.'}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-6 sm:py-10 px-4 pb-24 md:pb-12">
+      <TabCacheSeed userId={user.id} tab="curricula" data={data} />
       <CurriculaClient
-        initialCurricula={initialCurricula}
-        initialEnrolledIds={initialEnrolledIds}
-        user={user}
+        initialCurricula={data.initialCurricula}
+        initialEnrolledIds={data.initialEnrolledIds}
+        userId={data.userId}
       />
     </div>
   );

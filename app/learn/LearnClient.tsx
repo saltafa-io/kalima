@@ -8,6 +8,7 @@ import ArabicSpeakButton from '@/components/audio/ArabicSpeakButton';
 import TutorReplyCard from '@/components/conversation/TutorReplyCard';
 import LessonFlashcards from '@/components/learn/LessonFlashcards';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
+import { useTabCacheActions } from '@/components/tabs/TabShellContext';
 import {
   getDialectMeta,
   getSpeechLanguageForDialect,
@@ -94,6 +95,7 @@ export default function LearnClient({
   initialQuota = null,
 }: LearnClientProps) {
   const router = useRouter();
+  const { invalidateTabs } = useTabCacheActions();
   const { lesson, items, enrollmentId, progress } = practiceData;
 
   const [currentItemIndex, setCurrentItemIndex] = useState(0);
@@ -330,6 +332,7 @@ export default function LearnClient({
         throw new Error(payload.error || 'Failed to complete lesson.');
       }
 
+      invalidateTabs(['dashboard', 'curricula']);
       setCompletionSummary({
         bestScore: typeof payload.bestScore === 'number' ? payload.bestScore : sessionBestScore,
         attempts: typeof payload.attempts === 'number' ? payload.attempts : practicedTurnCount,

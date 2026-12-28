@@ -15,6 +15,7 @@ import {
   upsertProfile,
 } from '@/lib/services/profileService';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { useTabCacheActions } from '@/components/tabs/TabShellContext';
 import type {
   ArabicDialect,
   GCCCountry,
@@ -64,6 +65,7 @@ export default function SettingsClient({
 }: SettingsClientProps) {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
+  const { invalidateTabs } = useTabCacheActions();
   const { theme, setTheme, options: themeOptions } = useTheme();
 
   const [name, setName] = useState(initialProfile.name);
@@ -147,6 +149,7 @@ export default function SettingsClient({
         setWarning(null);
       }
 
+      invalidateTabs(['dashboard', 'practice', 'settings']);
       if (isOnboarding) {
         router.push('/dashboard');
         router.refresh();
@@ -179,6 +182,7 @@ export default function SettingsClient({
         timezone,
         goals,
       });
+      invalidateTabs(['dashboard', 'practice', 'settings']);
       router.push('/dashboard');
       router.refresh();
     } catch (err) {

@@ -1,10 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { getProfile } from '@/lib/services/profileService';
-import { listUserMissionProgress } from '@/lib/services/missionProgressService';
-import { getRemainingDailyQuota } from '@/lib/services/conversationService';
-import { hasLiveAIProvider } from '@/lib/ai/providers';
-import type { BuilderDialect } from '@/lib/content/sentenceFrames';
+import { loadPracticeTabData } from '@/lib/services/tabDataLoader';
+import { TabCacheSeed } from '@/components/tabs/TabShellContext';
 import PracticeClient from './PracticeClient';
 
 export const dynamic = 'force-dynamic';
@@ -41,32 +38,18 @@ export default async function PracticePage({ searchParams }: PracticePageProps) 
   const initialTab: 'builder' | 'missions' =
     tabParam === 'missions' || missionId ? 'missions' : 'builder';
 
-  const shouldTrackQuota =
-    hasLiveAIProvider() || process.env.AI_ENFORCE_QUOTA_IN_MOCK === 'true';
+  const data = await loadPracticeTabData(supabase, user, {
+    initialTab,
+    initialMissionId: missionId,
+    initialPrefill: prefill,
+  });
 
-  const [profileRes, missionProgress, quota] = await Promise.all([
-    getProfile(supabase, user).catch((err) => {
-      console.warn('Could not load profile on /practice:', err);
-      return null;
-    }),
-    listUserMissionProgress(supabase, user.id).catch((err) => {
-      console.warn('Could not load mission progress:', err);
-      return [];
-    }),
-    shouldTrackQuota ? getRemainingDailyQuota(supabase, user.id) : Promise.resolve(null),
-  ]);
-
-  const initialDialect: BuilderDialect =
-    profileRes?.profile.dialect === 'omani' ? 'omani' : 'gulf';
+  const isDefaultView = !tabParam && !missionId && !prefill;
 
   return (
-    <PracticeClient
-      initialTab={initialTab}
-      initialMissionId={missionId}
-      initialPrefill={prefill}
-      initialDialect={initialDialect}
-      initialProgress={missionProgress}
-      initialQuota={quota}
-    />
+    <>
+      {isDefaultView && <TabCacheSeed userId={user.id} tab="practice" data={data} />}
+      <PracticeClient {...data} />
+    </>
   );
 }

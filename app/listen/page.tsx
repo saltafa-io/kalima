@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getActiveListeningPool } from '@/lib/services/curriculumService';
-import { getDueListeningQueue } from '@/lib/services/listeningReviewService';
+import { loadListenTabData } from '@/lib/services/tabDataLoader';
+import { TabCacheSeed } from '@/components/tabs/TabShellContext';
 import {
   buildListeningQuizRounds,
   DEFAULT_QUIZ_ROUND_COUNT,
@@ -28,8 +29,6 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
   const isReviewMode = modeRaw === 'review';
   const isWarmupMode = modeRaw === 'warmup';
 
-  let items: ListeningQuizItem[] = [];
-  let dueItemIds: string[] = [];
   let loadError: string | null = null;
 
   // Kick off the public/cached catalog fetch in parallel with auth verification
@@ -47,17 +46,15 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
     redirect('/auth');
   }
 
-  const [pool, dueQueue] = await Promise.all([
-    poolPromise,
-    getDueListeningQueue(supabase, user.id, { limit: 10, pool: await poolPromise }).catch((err) => {
-      console.warn('Could not load due listening reviews:', err);
-      return { items: [], totalDue: 0 };
-    }),
-  ]);
-  items = pool;
-  dueItemIds = dueQueue.items.map((item) => item.itemId);
+  const pool = await poolPromise;
+  const tabData = await loadListenTabData(supabase, user, {
+    isReviewMode,
+    isWarmupMode,
+    preloadedPool: pool,
+    preloadedPoolError: loadError,
+  });
 
-  if (items.length === 0) {
+  if (tabData.items.length === 0) {
     return (
       <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4">
         <div className="max-w-md w-full surface-card rounded-3xl p-8 text-center space-y-4">
@@ -65,7 +62,7 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
             No Listening Phrases Available
           </h1>
           <p className="text-sm text-[var(--ink-secondary)]">
-            {loadError || 'Check back soon once active GCC lesson tracks are loaded.'}
+            {tabData.loadError || 'Check back soon once active GCC lesson tracks are loaded.'}
           </p>
           <Link
             href="/dashboard"
@@ -78,20 +75,24 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
     );
   }
 
-  const priorityIds = isReviewMode || isWarmupMode ? dueItemIds : [];
   // Build randomized rounds once on the server so SSR and client hydration match (prevents React #418)
-  const initialRounds = buildListeningQuizRounds(filterQuizItems(items, 'all'), {
+  const initialRounds = buildListeningQuizRounds(filterQuizItems(tabData.items, 'all'), {
     count: isWarmupMode ? WARMUP_ROUND_COUNT : DEFAULT_QUIZ_ROUND_COUNT,
-    priorityIds,
+    priorityIds: tabData.initialPriorityIds,
   });
 
   return (
-    <ListenQuizClient
-      items={items}
-      initialRounds={initialRounds}
-      initialPriorityIds={priorityIds}
-      initialReviewMode={isReviewMode && dueItemIds.length > 0}
-      initialWarmupMode={isWarmupMode}
-    />
+    <>
+      {!isReviewMode && !isWarmupMode && (
+        <TabCacheSeed userId={user.id} tab="listen" data={tabData} />
+      )}
+      <ListenQuizClient
+        items={tabData.items}
+        initialRounds={initialRounds}
+        initialPriorityIds={tabData.initialPriorityIds}
+        initialReviewMode={tabData.initialReviewMode}
+        initialWarmupMode={tabData.initialWarmupMode}
+      />
+    </>
   );
 }

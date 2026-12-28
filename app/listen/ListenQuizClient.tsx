@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ArabicSpeakButton, { playArabicImmediate } from '@/components/audio/ArabicSpeakButton';
 import OfflineAudioCard from '@/components/pwa/OfflineAudioCard';
 import { useLearningPrefs } from '@/lib/hooks/useLearningPrefs';
+import { useTabCacheActions } from '@/components/tabs/TabShellContext';
 import { trackEvent } from '@/lib/analytics/trackEvent';
 import {
   buildListeningQuizRounds,
@@ -52,6 +53,7 @@ export default function ListenQuizClient({
   initialWarmupMode = false,
 }: ListenQuizClientProps) {
   const { prefs, updatePref } = useLearningPrefs();
+  const { invalidateTabs } = useTabCacheActions();
   const showHarakat = prefs.showHarakat;
   const autoPlay = prefs.autoPlayQuiz;
 
@@ -139,9 +141,13 @@ export default function ListenQuizClient({
           correct: choice.isCorrect,
           usedArabicHint: arabicPeeked,
         }),
-      }).catch(() => undefined);
+      })
+        .then((res) => {
+          if (res.ok) invalidateTabs(['dashboard', 'listen']);
+        })
+        .catch(() => undefined);
     },
-    [arabicPeeked, currentRound, isAnswered]
+    [arabicPeeked, currentRound, invalidateTabs, isAnswered]
   );
 
   const handleNext = useCallback(() => {

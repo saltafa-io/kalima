@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { useTabCacheActions } from '@/components/tabs/TabShellContext';
 import type { Curriculum } from '@/types/curriculum';
-import type { User } from '@supabase/supabase-js';
 import { TrendingUp, Search, PlayCircle, Headphones, ArrowRight, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface CurriculaClientProps {
   initialCurricula: Curriculum[];
   initialEnrolledIds: string[];
-  user: User;
+  userId: string;
 }
 
 type FocusFilter = 'all' | 'visitor' | 'expat' | 'omani' | 'gulf' | 'msa_bridge';
@@ -41,12 +41,16 @@ const TRACK_LABELS: Record<string, string> = {
 export default function CurriculaClient({
   initialCurricula,
   initialEnrolledIds,
-  user,
+  userId,
 }: CurriculaClientProps) {
   const router = useRouter();
   const [supabase] = useState(() => createClient());
-  const [curricula] = useState<Curriculum[]>(initialCurricula);
-  const [enrolledCurriculaIds] = useState<Set<string>>(new Set(initialEnrolledIds));
+  const { invalidateTabs } = useTabCacheActions();
+  const curricula = initialCurricula;
+  const enrolledCurriculaIds = useMemo(
+    () => new Set(initialEnrolledIds),
+    [initialEnrolledIds]
+  );
   const [error, setError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'recommended' | 'name' | 'level'>('recommended');
   const [focusFilter, setFocusFilter] = useState<FocusFilter>('all');
@@ -69,7 +73,7 @@ export default function CurriculaClient({
         .from('user_enrollments')
         .upsert(
           {
-            user_id: user.id,
+            user_id: userId,
             curriculum_id: curriculum.id,
             status: 'in-progress',
           },
@@ -94,6 +98,7 @@ export default function CurriculaClient({
         throw new Error('This curriculum has no lessons yet.');
       }
 
+      invalidateTabs(['dashboard', 'curricula']);
       router.push(`/learn?lessonId=${lessons[0].id}&enrollmentId=${enrollmentId}`);
     } catch (err) {
       setError(
