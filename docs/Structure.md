@@ -8,7 +8,7 @@ This document provides a detailed breakdown of the key files and directories in 
 kalima/
 ├── AGENTS.md                       # Workspace rules: doc-sync checklist, comprehension-first UX & repo conventions.
 ├── .github/workflows/ci.yml        # GitHub Actions CI (tsc, lint, Jest, Next build, Playwright E2E).
-├── middleware.ts                   # Root Next.js middleware for Supabase session refresh.
+├── middleware.ts                   # Root Next.js middleware for Supabase session refresh (skips redundant getUser() via middlewareAuth.ts).
 ├── next.config.ts                  # Single Next.js configuration (strict TS build + NEXT_DIST_DIR override).
 ├── jest.config.js                  # Jest unit test configuration (ts-jest + @/ alias).
 ├── playwright.config.ts            # Playwright E2E configuration (Chromium fake mic + local mock stack).
@@ -58,9 +58,11 @@ kalima/
 │   │   │   ├── CurriculumDetailClient.tsx # Client syllabus & lesson review view.
 │   │   │   └── page.tsx            # Server component fetching curriculum lessons + progress.
 │   │   ├── CurriculaClient.tsx     # Client component for browsing/enrolling in curricula.
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
 │   │   └── page.tsx                # Server component to fetch curricula & enrollments.
 │   ├── dashboard/
 │   │   ├── DashboardClient.tsx     # Client component for dashboard UI.
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
 │   │   └── page.tsx                # Server component for fetching dashboard data & stats.
 │   ├── demo/page.tsx               # Unauthenticated interactive demo calling /api/demo.
 │   ├── error.tsx                   # Branded theme-aware route error boundary with Try Again recovery.
@@ -69,16 +71,20 @@ kalima/
 │   ├── opengraph-image.png         # Static 1200×630 social/WhatsApp share preview rendered with real Arabic typography.
 │   ├── learn/
 │   │   ├── LearnClient.tsx         # Comprehension-first /learn UI (chunks, tap-to-peek English, hints, 0.75× slow audio).
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately during lesson load.
 │   │   └── page.tsx                # Server component loading lesson items + profile dialect.
 │   ├── listen/
 │   │   ├── ListenQuizClient.tsx    # Ear-first 10-clip quiz, ?mode=review/warmup, Autoplay, keys 1-4/R & offline card.
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
 │   │   └── page.tsx                # Authenticated Server Component loading listening pool + due review IDs.
 │   ├── manifest.ts                 # Next.js Web App Manifest (/manifest.webmanifest) with PWA icons & quick shortcuts.
 │   ├── practice/
 │   │   ├── PracticeClient.tsx      # Segmented hub combining Sentence Builder & Roleplay Missions.
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
 │   │   └── page.tsx                # Authenticated Server Component loading mission progress & quota.
 │   ├── settings/
 │   │   ├── SettingsClient.tsx      # Onboarding & profile preferences form (name, level, dialect, goals).
+│   │   ├── loading.tsx             # Route-level TabSkeleton shown immediately on tab switch.
 │   │   └── page.tsx                # Authenticated Server Component loading profile state.
 │   ├── api/
 │   │   ├── agent/route.ts          # Authenticated API for AI tutor interactions (pre-quota short-clip guard & service-role quota RPC).
@@ -119,6 +125,8 @@ kalima/
 │   ├── pwa/
 │   │   ├── OfflineAudioCard.tsx    # On-demand offline audio downloader, progress bar & install hint.
 │   │   └── ServiceWorkerRegister.tsx # Registers /sw.js outside NEXT_PUBLIC_AI_MODE=mock.
+│   ├── ui/
+│   │   └── TabSkeleton.tsx         # Shared theme-aware loading skeleton rendered by tab/lesson loading.tsx routes.
 │   └── landing-page.tsx            # Reimagined GCC landing page with interactive phrase deck & beta modal.
 ├── lib/
 │   ├── ai/
@@ -168,6 +176,8 @@ kalima/
 │   └── supabase/
 │       ├── admin.ts                # Server-only service-role Supabase client (null when key unset).
 │       ├── client.ts               # Browser Supabase client (@supabase/ssr).
+│       ├── middlewareAuth.ts       # Fail-closed JWT/session cookie expiry guard for middleware.ts fast-path.
+│       ├── middlewareAuth.test.ts  # Unit tests for middleware auth cookie decoding & expiry buffer.
 │       └── server.ts               # Server Supabase client (@supabase/ssr async cookies).
 ├── types/
 │   ├── agent.d.ts

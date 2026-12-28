@@ -1,9 +1,13 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { shouldRefreshAuthCookie } from '@/lib/supabase/middlewareAuth';
 
 /**
  * Supabase session middleware at the Next.js project root so auth cookies
  * stay refreshed before Server Components and Route Handlers run.
+ * Skips redundant remote getUser() calls when no auth cookie exists or when
+ * the token is still comfortably valid (> 120s left); protected pages and API
+ * routes still call supabase.auth.getUser() authoritatively.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
@@ -14,6 +18,10 @@ export async function middleware(request: NextRequest) {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
+    return response;
+  }
+
+  if (!shouldRefreshAuthCookie(request.cookies.getAll())) {
     return response;
   }
 

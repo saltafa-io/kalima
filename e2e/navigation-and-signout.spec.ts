@@ -40,7 +40,15 @@ test.describe('Navigation & Sign Out', () => {
     const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
     await expect(mobileNav).toBeVisible();
     await expect(mobileNav.getByRole('link', { name: 'Today' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Today' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     await expect(mobileNav.getByRole('link', { name: 'Tracks' })).toBeVisible();
+    await expect(mobileNav.getByRole('link', { name: 'Tracks' })).not.toHaveAttribute(
+      'aria-current',
+      'page'
+    );
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -49,5 +57,9 @@ test.describe('Navigation & Sign Out', () => {
 
     await mobileNav.getByRole('link', { name: 'Tracks' }).click();
     await expect(page).toHaveURL(/\/curricula$/);
+    await expect(mobileNav.getByRole('link', { name: 'Tracks' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 });

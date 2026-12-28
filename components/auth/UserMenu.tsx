@@ -28,10 +28,21 @@ import ThemeSwitcher from '@/components/theme/ThemeSwitcher';
 export default function UserMenu() {
   const [session, setSession] = useState<Session | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname() || '/';
   const menuRef = useRef<HTMLDivElement>(null);
   const [supabase] = useState(() => createClient());
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingHref) return;
+    const timer = window.setTimeout(() => setPendingHref(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [pendingHref]);
 
   useEffect(() => {
     const getSession = async () => {
@@ -153,6 +164,7 @@ export default function UserMenu() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${
                       isActive
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-border)]'
@@ -289,20 +301,46 @@ export default function UserMenu() {
               { href: '/practice', label: 'Practice', Icon: MessageCircle },
               { href: '/settings', label: 'Profile', Icon: Settings },
             ].map(({ href, label, Icon }) => {
-              const isActive =
+              const isRouteActive =
                 pathname === href || pathname.startsWith(`${href}/`);
+              const isPending = pendingHref === href && !isRouteActive;
+              const isHighlighted = pendingHref ? pendingHref === href : isRouteActive;
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors touch-manipulation ${
-                    isActive
-                      ? 'text-[var(--accent-primary)]'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  aria-current={isRouteActive ? 'page' : undefined}
+                  onClick={() => {
+                    if (!isRouteActive) setPendingHref(href);
+                  }}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors touch-manipulation active:scale-95 ${
+                    isHighlighted
+                      ? 'font-bold text-[var(--accent-primary)]'
+                      : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  <Icon className="w-5 h-5" aria-hidden="true" />
-                  <span>{label}</span>
+                  {isHighlighted && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-0 h-[3px] w-8 rounded-b-full bg-[var(--accent-primary)] ${
+                        isPending ? 'animate-pulse' : ''
+                      }`}
+                    />
+                  )}
+                  <span
+                    className={`flex items-center justify-center px-3.5 py-1 rounded-full transition-colors ${
+                      isHighlighted
+                        ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
+                        : 'border border-transparent'
+                    } ${isPending ? 'animate-pulse' : ''}`}
+                  >
+                    <Icon
+                      className="w-[18px] h-[18px]"
+                      strokeWidth={isHighlighted ? 2.5 : 1.75}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="leading-tight">{label}</span>
                 </Link>
               );
             })}

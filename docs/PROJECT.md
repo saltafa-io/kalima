@@ -44,7 +44,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 ## Authentication & OAuth Redirects
 
-- Uses `@supabase/ssr` with root `middleware.ts` refreshing user sessions on every request.
+- Uses `@supabase/ssr` with root `middleware.ts` refreshing expired/near-expiry user sessions via `lib/supabase/middlewareAuth.ts` (skipping redundant remote `getUser()` calls when no auth cookie exists or > `120s` remain; protected Server Components and API routes still verify `getUser()` authoritatively).
 - `app/auth/AuthClient.tsx` configures Google OAuth with `redirectTo` using `NEXT_PUBLIC_SITE_URL` or falling back to `${window.location.origin}/auth/callback`.
 - Supabase Auth **Redirect URLs** must whitelist:
   - `http://localhost:3000/auth/callback` (local development)
@@ -99,7 +99,7 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 
 - Typecheck: `npx tsc --noEmit`
 - Lint: `npm run lint`
-- Unit tests: `npm test` (`lib/**/*.test.ts` — 16 suites / 92 tests covering pronunciation scoring, AI providers/audio validation & container magic-byte sniffing, curriculum queries, event tracking validation & sanitization, listening quiz generation, listening spaced-review scheduling & queue merging, 7-day activity strip calculation, offline audio cache helpers, learning preference persistence helpers, sentence frames, roleplay missions, profile/dialect service, progress persistence, conversation persistence/quotas, AI agent, and demo responder)
+- Unit tests: `npm test` (`lib/**/*.test.ts` — 17 suites / 96 tests covering pronunciation scoring, AI providers/audio validation & container magic-byte sniffing, middleware auth cookie expiry parsing, curriculum queries, event tracking validation & sanitization, listening quiz generation, listening spaced-review scheduling & queue merging, 7-day activity strip calculation, offline audio cache helpers, learning preference persistence helpers, sentence frames, roleplay missions, profile/dialect service, progress persistence, conversation persistence/quotas, AI agent, and demo responder)
 - End-to-End tests: `npm run test:e2e` (Playwright Chromium suite of 11 specs / 28 tests in `e2e/`: `curricula-and-learn.spec.ts`, `demo.spec.ts`, `landing-and-auth.spec.ts`, `listen-quiz.spec.ts`, `navigation-and-signout.spec.ts`, `onboarding-and-settings.spec.ts`, `phase-c.spec.ts`, `phase-d-ux.spec.ts`, `practice.spec.ts`, `wave-1-ux.spec.ts`, and `wave-2-and-phase-e.spec.ts` against an isolated `.next-e2e` production build and local stateful mock Supabase server in `e2e/support/mockSupabaseServer.mjs`, using `NEXT_PUBLIC_AI_MODE=mock` and fake microphone streams)
 - Production build: `npm run build` (strict TypeScript build checks enabled in `next.config.ts`; supports `NEXT_DIST_DIR` override)
 - CI workflow: `.github/workflows/ci.yml` runs typecheck, lint, Jest unit tests, production build, and Playwright E2E tests on pushes/PRs to `main`.
@@ -121,6 +121,11 @@ Managed via `supabase/migrations/` and documented in `Consolidated SQL Scripts.t
 4. **Live Beta Validation with GCC Users**: Gather real user retention metrics across Gulf & Omani tracks and test iOS Safari / Android Chrome voice playback (`1×` and `0.75×` slow mode) before adding optional Stripe/native mobile wrappers. *(All `76/76` active lesson phrases, `10` presets, and `9` mission openers are now seeded in `lesson-audio`.)*
 
 ## Changelog (versioned entries)
+
+- 2026-12-28 v0.9.42 — Perf + UX(pwa/mobile): Faster launch (`middlewareAuth` fast-path), instant `loading.tsx` tab skeletons, unmistakable active mobile tab bar & `manifest.ts` shortcut copy fix
+  - Files changed: `lib/supabase/middlewareAuth.ts` (new), `lib/supabase/middlewareAuth.test.ts` (new), `middleware.ts`, `components/auth/UserMenu.tsx`, `components/ui/TabSkeleton.tsx` (new), `app/dashboard/loading.tsx` (new), `app/curricula/loading.tsx` (new), `app/listen/loading.tsx` (new), `app/practice/loading.tsx` (new), `app/settings/loading.tsx` (new), `app/learn/loading.tsx` (new), `app/manifest.ts`, `e2e/navigation-and-signout.spec.ts`, `docs/Structure.md`, `docs/PROJECT.md`
+  - Reason: Fix iPhone home-screen PWA feedback (slow cold launch blank screen, laggy 5-tab switches, unclear selected tab). Added a fail-closed cookie-expiry fast-path in `middleware.ts` so requests without auth cookies or with > `120s` token TTL skip the redundant remote `supabase.auth.getUser()` round-trip (protected pages/APIs still verify authoritatively), added theme-aware `loading.tsx` skeletons across all 5 tabs + `/learn` (using default Next.js 15 prefetching after E2E caught `prefetch={true}` caching stale `/dashboard` progress), upgraded the mobile bottom tab bar with a top `3px` accent bar, soft active icon pill, bolder icon/label weight, optimistic `pendingHref` tap feedback, and `aria-current="page"`, and updated stale `5` → `9 multi-voice missions` in `app/manifest.ts`.
+  - Notes: Passed `tsc --noEmit`, ESLint (`0` warnings/errors), Jest (`17/17` suites, `96/96` tests), `next build` (`18/18` static pages), and Playwright Chromium E2E (`28/28` tests across `11` specs, `1.2m`, including `aria-current="page"` checks across `/dashboard` → `/curricula`).
 
 - 2026-12-28 v0.9.41 — Audio + Docs: Seed & Whisper-verify all 20 Phase F WAVs (`76/76` active phrases, `95` `lesson-audio` objects live)
   - Files changed: `README.md`, `docs/PROJECT.md` (plus 20 WAV uploads to Supabase Storage `lesson-audio` and `lesson_items.audio_url` updates for `...0057`–`...0076`)

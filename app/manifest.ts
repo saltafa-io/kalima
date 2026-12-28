@@ -49,7 +49,7 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: 'Build & Roleplay',
         short_name: 'Practice',
-        description: 'Sentence Builder & 5 multi-voice missions',
+        description: 'Sentence Builder & 9 multi-voice missions',
         url: '/practice',
         icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
       },
