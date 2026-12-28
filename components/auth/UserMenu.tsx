@@ -94,6 +94,7 @@ export default function UserMenu() {
     }
     setIsOpen(false);
     router.push('/auth');
+    router.refresh();
   };
 
   // Focused compact bar on /auth with theme preview selector still accessible

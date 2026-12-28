@@ -53,14 +53,6 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
 
   let profileDialect: ArabicDialect = 'gulf';
   let speechLang = 'ar-AE';
-  try {
-    const { profile } = await getProfile(supabase, user);
-    profileDialect = profile.dialect;
-    speechLang = getSpeechLanguageForDialect(profile.dialect);
-  } catch (err) {
-    console.warn('Could not load dialect preference:', err);
-  }
-
   let practiceData: LessonPracticeData | null = null;
   let loadError: string | null = null;
   let initialTurns: PersistedConversationTurn[] = [];
@@ -71,21 +63,38 @@ export default async function LearnPage({ searchParams }: LearnPageProps) {
   const shouldTrackQuota =
     hasLiveAIProvider() || process.env.AI_ENFORCE_QUOTA_IN_MOCK === 'true';
 
+  const profilePromise = getProfile(supabase, user).catch((err) => {
+    console.warn('Could not load dialect preference:', err);
+    return null;
+  });
+
   if (validLessonId) {
     try {
-      const [loadedPractice, loadedTurns, loadedQuota] = await Promise.all([
+      const [profileRes, loadedPractice, loadedTurns, loadedQuota] = await Promise.all([
+        profilePromise,
         getLessonForPractice(supabase, user.id, validLessonId, validEnrollmentId),
         loadLessonConversation(supabase, user.id, validLessonId),
         shouldTrackQuota ? getRemainingDailyQuota(supabase, user.id) : Promise.resolve(null),
       ]);
+      if (profileRes?.profile) {
+        profileDialect = profileRes.profile.dialect;
+        speechLang = getSpeechLanguageForDialect(profileRes.profile.dialect);
+      }
       practiceData = loadedPractice;
       initialTurns = loadedTurns;
       initialQuota = loadedQuota;
     } catch (err) {
       loadError = err instanceof Error ? err.message : 'Failed to load lesson content.';
     }
-  } else if (lessonId) {
-    loadError = 'Invalid lesson identifier.';
+  } else {
+    const profileRes = await profilePromise;
+    if (profileRes?.profile) {
+      profileDialect = profileRes.profile.dialect;
+      speechLang = getSpeechLanguageForDialect(profileRes.profile.dialect);
+    }
+    if (lessonId) {
+      loadError = 'Invalid lesson identifier.';
+    }
   }
 
   if ((!practiceData || practiceData.items.length === 0) && legacyLessonsParam) {

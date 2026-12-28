@@ -23,15 +23,6 @@ interface ListenPageProps {
 
 export default async function ListenPage({ searchParams }: ListenPageProps) {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    redirect('/auth');
-  }
-
   const resolvedParams = await searchParams;
   const modeRaw = Array.isArray(resolvedParams.mode) ? resolvedParams.mode[0] : resolvedParams.mode;
   const isReviewMode = modeRaw === 'review';
@@ -41,19 +32,30 @@ export default async function ListenPage({ searchParams }: ListenPageProps) {
   let dueItemIds: string[] = [];
   let loadError: string | null = null;
 
-  try {
-    const [pool, dueQueue] = await Promise.all([
-      getActiveListeningPool(supabase),
-      getDueListeningQueue(supabase, user.id, { limit: 10 }).catch((err) => {
-        console.warn('Could not load due listening reviews:', err);
-        return { items: [], totalDue: 0 };
-      }),
-    ]);
-    items = pool;
-    dueItemIds = dueQueue.items.map((item) => item.itemId);
-  } catch (err) {
+  // Kick off the public/cached catalog fetch in parallel with auth verification
+  const poolPromise = getActiveListeningPool(supabase).catch((err) => {
     loadError = err instanceof Error ? err.message : 'Could not load listening phrases.';
+    return [] as ListeningQuizItem[];
+  });
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    redirect('/auth');
   }
+
+  const [pool, dueQueue] = await Promise.all([
+    poolPromise,
+    getDueListeningQueue(supabase, user.id, { limit: 10, pool: await poolPromise }).catch((err) => {
+      console.warn('Could not load due listening reviews:', err);
+      return { items: [], totalDue: 0 };
+    }),
+  ]);
+  items = pool;
+  dueItemIds = dueQueue.items.map((item) => item.itemId);
 
   if (items.length === 0) {
     return (

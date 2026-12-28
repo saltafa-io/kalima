@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ROLEPLAY_MISSIONS, type RoleplayMission } from '@/lib/content/missions';
 import type { MissionProgressRecord } from '@/lib/services/missionProgressService';
+import type { ListeningQuizItem } from '@/lib/services/listeningQuiz';
 
 export type ListeningReviewResult = 'missed' | 'hint' | 'first_listen';
 
@@ -196,7 +197,7 @@ export async function recordListeningAttempt(
 export async function getDueListeningQueue(
   supabase: SupabaseClient,
   userId: string,
-  options?: { limit?: number; now?: Date }
+  options?: { limit?: number; now?: Date; pool?: ListeningQuizItem[] }
 ): Promise<{ items: DueListeningReviewItem[]; totalDue: number }> {
   const limit = Math.max(1, options?.limit ?? 5);
   const nowIso = (options?.now ?? new Date()).toISOString();
@@ -227,6 +228,28 @@ export async function getDueListeningQueue(
   }
 
   const topRows = dueRows.slice(0, limit);
+
+  if (options?.pool && options.pool.length > 0) {
+    const poolById = new Map(options.pool.map((entry) => [entry.id, entry]));
+    const items: DueListeningReviewItem[] = [];
+    for (const row of topRows) {
+      const entry = poolById.get(row.item_id);
+      if (!entry) continue;
+      items.push({
+        itemId: entry.id,
+        lessonId: entry.lessonId,
+        curriculumName: entry.curriculumName || 'GCC Arabic',
+        contentArabic: entry.contentArabic,
+        contentArabicVocalized: entry.contentArabicVocalized ?? null,
+        contentEnglish: entry.contentEnglish,
+        misses: Number(row.misses ?? 0),
+        lastResult: row.last_result,
+        nextReviewAt: row.next_review_at,
+      });
+    }
+    return { items, totalDue: dueRows.length };
+  }
+
   const itemIds = topRows.map((row) => row.item_id);
 
   const itemsResult = await supabase

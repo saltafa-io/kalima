@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
+import { getActiveCurricula } from '@/lib/services/curriculumService';
 import type { Curriculum } from '@/types/curriculum';
 import CurriculaClient from './CurriculaClient';
 
@@ -7,6 +8,15 @@ export const dynamic = 'force-dynamic';
 
 export default async function CurriculaPage() {
   const supabase = await createClient();
+
+  // Start public/cached catalog fetch in parallel with auth verification
+  const curriculaPromise = getActiveCurricula(supabase).then(
+    (data) => ({ data, error: null as Error | null }),
+    (err: unknown) => ({
+      data: [] as Curriculum[],
+      error: err instanceof Error ? err : new Error('Failed to load curricula'),
+    })
+  );
 
   const {
     data: { user },
@@ -17,29 +27,11 @@ export default async function CurriculaPage() {
   }
 
   const [curriculaResult, enrollmentsResult] = await Promise.all([
-    supabase
-      .from('curricula')
-      .select('*')
-      .eq('is_active', true)
-      .order('order_index', { ascending: true })
-      .order('name', { ascending: true }),
+    curriculaPromise,
     supabase.from('user_enrollments').select('curriculum_id').eq('user_id', user.id),
   ]);
 
-  let curriculaData = curriculaResult.data;
-  let curriculaError = curriculaResult.error;
-
-  if (
-    curriculaError &&
-    (curriculaError.code === '42703' ||
-      curriculaError.code === 'PGRST204' ||
-      /column/i.test(curriculaError.message || ''))
-  ) {
-    const legacyCurricula = await supabase.from('curricula').select('*').order('name');
-    curriculaData = legacyCurricula.data;
-    curriculaError = legacyCurricula.error;
-  }
-
+  const { data: curriculaData, error: curriculaError } = curriculaResult;
   const { data: enrollmentsData, error: enrollmentsError } = enrollmentsResult;
 
   if (curriculaError || enrollmentsError) {

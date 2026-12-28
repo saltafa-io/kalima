@@ -158,6 +158,8 @@ kalima/
 │   ├── services/
 │   │   ├── activityStrip.ts        # Timezone-aware 7-day activity strip helper & flat-query loader.
 │   │   ├── activityStrip.test.ts   # Unit tests for GCC timezone 7-day activity window.
+│   │   ├── catalogCache.ts         # 5-min in-memory TTL cache for public non-PII catalog (bypassed in mock/test).
+│   │   ├── catalogCache.test.ts    # Unit tests for catalogCache TTL, cloning & mock/test bypass.
 │   │   ├── conversationService.ts  # Session/turn persistence, UUID guards, and service-role quota RPC client.
 │   │   ├── conversationService.test.ts # Unit tests for conversation persistence & quota helpers.
 │   │   ├── curriculumService.ts    # Curriculum, lesson practice, getActiveListeningPool, and getNextLesson helpers.

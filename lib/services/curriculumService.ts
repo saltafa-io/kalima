@@ -1,6 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Curriculum, LessonItem, UserEnrollment } from '@/types/curriculum';
 import type { ListeningQuizItem } from './listeningQuiz';
+import {
+  getCachedActiveCurricula,
+  getCachedListeningPool,
+  setCachedActiveCurricula,
+  setCachedListeningPool,
+} from './catalogCache';
 
 export interface NextLessonInfo {
   lessonId: string;
@@ -336,56 +342,170 @@ export async function getLessonForPractice(
 }
 
 /**
- * Loads all active GCC/Omani/Workplace/Signs lesson items using flat queries
- * (compatible with both Postgres and the offline E2E mock server) for /listen.
+ * Loads active curricula (cached in memory for 5 min outside mock/test mode).
  */
-export async function getActiveListeningPool(
-  supabase: SupabaseClient
-): Promise<ListeningQuizItem[]> {
-  const { data: curriculaRows, error: curriculaError } = await supabase
+export async function getActiveCurricula(supabase: SupabaseClient): Promise<Curriculum[]> {
+  const cached = getCachedActiveCurricula();
+  if (cached) return cached;
+
+  const curriculaResult = await supabase
     .from('curricula')
-    .select('id, name, slug, dialect_scope, audience_track, order_index, is_active')
+    .select('*')
     .eq('is_active', true)
-    .order('order_index', { ascending: true });
+    .order('order_index', { ascending: true })
+    .order('name', { ascending: true });
+
+  let curriculaData = curriculaResult.data;
+  let curriculaError = curriculaResult.error;
+
+  if (
+    curriculaError &&
+    (curriculaError.code === '42703' ||
+      curriculaError.code === 'PGRST204' ||
+      /column/i.test(curriculaError.message || ''))
+  ) {
+    const legacyCurricula = await supabase.from('curricula').select('*').order('name');
+    curriculaData = legacyCurricula.data;
+    curriculaError = legacyCurricula.error;
+  }
 
   if (curriculaError) {
     throw new Error(curriculaError.message, { cause: curriculaError });
   }
 
-  const activeCurricula = (curriculaRows || []) as Curriculum[];
+  const rows = (curriculaData || []) as Curriculum[];
+  setCachedActiveCurricula(rows);
+  return rows;
+}
+
+/**
+ * Resolves the next uncompleted lesson title for every enrollment in 1 parallel hop
+ * (instead of N × 3 sequential getNextLesson() queries).
+ */
+export async function getNextLessonsByEnrollment(
+  supabase: SupabaseClient,
+  enrollments: Array<{ enrollment_id: string; curriculum_id: string }>
+): Promise<Map<string, NextLessonInfo | null>> {
+  const result = new Map<string, NextLessonInfo | null>();
+  if (enrollments.length === 0) return result;
+
+  const enrollmentIds = enrollments.map((e) => e.enrollment_id);
+  const curriculumIds = Array.from(new Set(enrollments.map((e) => e.curriculum_id)));
+
+  const [progressRes, lessonsRes] = await Promise.all([
+    supabase
+      .from('user_lesson_progress')
+      .select('enrollment_id, lesson_id')
+      .in('enrollment_id', enrollmentIds)
+      .eq('status', 'completed'),
+    supabase
+      .from('lessons')
+      .select('id, curriculum_id, order, title, objective')
+      .in('curriculum_id', curriculumIds)
+      .order('order', { ascending: true }),
+  ]);
+
+  if (progressRes.error || lessonsRes.error) {
+    // Soft fallback to preserve dashboard resilience
+    return result;
+  }
+
+  const completedByEnrollment = new Map<string, Set<string>>();
+  for (const row of progressRes.data || []) {
+    const eid = String(row.enrollment_id);
+    const set = completedByEnrollment.get(eid) || new Set<string>();
+    set.add(String(row.lesson_id));
+    completedByEnrollment.set(eid, set);
+  }
+
+  const lessonsByCurriculum = new Map<
+    string,
+    Array<{ id: string; order: number; title: string; objective: string }>
+  >();
+  for (const row of lessonsRes.data || []) {
+    const cid = String(row.curriculum_id);
+    const list = lessonsByCurriculum.get(cid) || [];
+    list.push({
+      id: String(row.id),
+      order: typeof row.order === 'number' ? row.order : 999,
+      title: String(row.title || ''),
+      objective: String(row.objective || ''),
+    });
+    lessonsByCurriculum.set(cid, list);
+  }
+
+  for (const entry of enrollments) {
+    const completedSet = completedByEnrollment.get(entry.enrollment_id) || new Set<string>();
+    const lessons = (lessonsByCurriculum.get(entry.curriculum_id) || []).sort(
+      (a, b) => a.order - b.order
+    );
+    const next = lessons.find((lesson) => !completedSet.has(lesson.id));
+    result.set(
+      entry.enrollment_id,
+      next
+        ? {
+            lessonId: next.id,
+            title: next.title,
+            objective: next.objective,
+          }
+        : null
+    );
+  }
+
+  return result;
+}
+
+/**
+ * Loads all active GCC/Omani/Workplace/Signs lesson items in a single parallel
+ * round-trip (cached in memory for 5 min outside mock/test mode). Uses flat
+ * queries compatible with both Postgres and the offline E2E mock server.
+ */
+export async function getActiveListeningPool(
+  supabase: SupabaseClient
+): Promise<ListeningQuizItem[]> {
+  const cached = getCachedListeningPool();
+  if (cached) return cached;
+
+  const [curriculaRes, lessonsRes, itemsResult] = await Promise.all([
+    supabase
+      .from('curricula')
+      .select('id, name, slug, dialect_scope, audience_track, order_index, is_active')
+      .eq('is_active', true)
+      .order('order_index', { ascending: true }),
+    supabase
+      .from('lessons')
+      .select('id, curriculum_id, order, title')
+      .order('order', { ascending: true }),
+    supabase
+      .from('lesson_items')
+      .select(
+        'id, lesson_id, order, content_arabic, content_arabic_vocalized, content_english, content_transliteration, dialect, audio_url, cultural_note'
+      )
+      .order('order', { ascending: true }),
+  ]);
+
+  if (curriculaRes.error) {
+    throw new Error(curriculaRes.error.message, { cause: curriculaRes.error });
+  }
+  if (lessonsRes.error) {
+    throw new Error(lessonsRes.error.message, { cause: lessonsRes.error });
+  }
+
+  const activeCurricula = (curriculaRes.data || []) as Curriculum[];
   if (activeCurricula.length === 0) return [];
 
   const curriculumById = new Map(activeCurricula.map((c) => [c.id, c]));
-  const curriculumIds = activeCurricula.map((c) => c.id);
+  const activeLessons = (
+    (lessonsRes.data || []) as Array<{
+      id: string;
+      curriculum_id: string;
+      order: number;
+      title: string;
+    }>
+  ).filter((lesson) => curriculumById.has(lesson.curriculum_id));
+  if (activeLessons.length === 0) return [];
 
-  const { data: lessonRows, error: lessonsError } = await supabase
-    .from('lessons')
-    .select('id, curriculum_id, order, title')
-    .in('curriculum_id', curriculumIds)
-    .order('order', { ascending: true });
-
-  if (lessonsError) {
-    throw new Error(lessonsError.message, { cause: lessonsError });
-  }
-
-  const lessons = (lessonRows || []) as Array<{
-    id: string;
-    curriculum_id: string;
-    order: number;
-    title: string;
-  }>;
-  if (lessons.length === 0) return [];
-
-  const lessonById = new Map(lessons.map((l) => [l.id, l]));
-  const lessonIds = lessons.map((l) => l.id);
-
-  const itemsResult = await supabase
-    .from('lesson_items')
-    .select(
-      'id, lesson_id, order, content_arabic, content_arabic_vocalized, content_english, content_transliteration, dialect, audio_url, cultural_note'
-    )
-    .in('lesson_id', lessonIds)
-    .order('order', { ascending: true });
+  const lessonById = new Map(activeLessons.map((l) => [l.id, l]));
 
   let itemRows = itemsResult.data as LessonItem[] | null;
   if (itemsResult.error) {
@@ -397,7 +517,6 @@ export async function getActiveListeningPool(
       const legacyItems = await supabase
         .from('lesson_items')
         .select('id, lesson_id, order, content_arabic, content_english, content_transliteration')
-        .in('lesson_id', lessonIds)
         .order('order', { ascending: true });
       if (legacyItems.error) {
         throw new Error(legacyItems.error.message, { cause: legacyItems.error });
@@ -408,7 +527,7 @@ export async function getActiveListeningPool(
     }
   }
 
-  return (itemRows || [])
+  const pool = (itemRows || [])
     .map((item) => {
       const lesson = lessonById.get(item.lesson_id);
       const curriculum = lesson ? curriculumById.get(lesson.curriculum_id) : undefined;
@@ -442,4 +561,7 @@ export async function getActiveListeningPool(
       return (a.item.order ?? 999) - (b.item.order ?? 999);
     })
     .map((entry) => entry.mapped);
+
+  setCachedListeningPool(pool);
+  return pool;
 }

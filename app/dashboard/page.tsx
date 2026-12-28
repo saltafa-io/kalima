@@ -1,6 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
-import { getNextLesson } from '@/lib/services/curriculumService';
+import {
+  getActiveListeningPool,
+  getNextLessonsByEnrollment,
+} from '@/lib/services/curriculumService';
 import { getProfile } from '@/lib/services/profileService';
 import { listUserMissionProgress } from '@/lib/services/missionProgressService';
 import {
@@ -18,10 +21,14 @@ export const dynamic = 'force-dynamic';
 export default async function DashboardPage() {
   const supabase = await createClient();
 
+  const poolPromise = getActiveListeningPool(supabase).catch(() => undefined);
+
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData?.user) {
     redirect('/auth');
   }
+
+  const pool = await poolPromise;
 
   const [dashboardResult, activityResult, profileResult, dueQueue, missionProgress, activityTimestamps] =
     await Promise.all([
@@ -31,7 +38,7 @@ export default async function DashboardPage() {
         console.warn('Could not load dashboard profile context:', err);
         return null;
       }),
-      getDueListeningQueue(supabase, authData.user.id, { limit: 3 }).catch((err) => {
+      getDueListeningQueue(supabase, authData.user.id, { limit: 3, pool }).catch((err) => {
         console.warn('Could not load due listening queue:', err);
         return { items: [], totalDue: 0 };
       }),
@@ -53,18 +60,17 @@ export default async function DashboardPage() {
   if (rpcError) {
     throw new Error(rpcError.message, { cause: rpcError });
   }
-  const data = rpcData || [];
-  const enrichedData: DashboardData[] = await Promise.all(
-    data.map(async (item: Omit<DashboardData, 'next_lesson_title'>) => {
-      const nextLesson = await getNextLesson(supabase, item.enrollment_id);
-      return {
-        ...item,
-        next_lesson_title:
-          nextLesson?.title ||
-          (item.completed_lessons === item.total_lessons ? 'Completed!' : 'No upcoming lesson'),
-      };
-    })
-  );
+  const data = (rpcData || []) as Array<Omit<DashboardData, 'next_lesson_title'>>;
+  const nextLessonsMap = await getNextLessonsByEnrollment(supabase, data);
+  const enrichedData: DashboardData[] = data.map((item) => {
+    const nextLesson = nextLessonsMap.get(item.enrollment_id);
+    return {
+      ...item,
+      next_lesson_title:
+        nextLesson?.title ||
+        (item.completed_lessons === item.total_lessons ? 'Completed!' : 'No upcoming lesson'),
+    };
+  });
 
   const { data: activityData, error: activityError } = activityResult;
   if (activityError) {
